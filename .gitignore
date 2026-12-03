@@ -1,0 +1,28 @@
+# Simulación
+sim/trabajo/
+sim/casos_estres/
+sim/casos/resultados.txt
+*.cf
+*.ghw
+*.vcd
+
+# Quartus
+quartus/db/
+quartus/incremental_db/
+quartus/output_files/
+quartus/simulation/
+quartus/greybox_tmp/
+quartus/*.qws
+quartus/*.rpt
+quartus/*.summary
+quartus/*.smsg
+quartus/*.done
+quartus/*.jdi
+quartus/*.pin
+quartus/*.sld
+quartus/*.qdf
+quartus/c5_pin_model_dump.txt
+
+# Python
+__pycache__/
+*.pyc
