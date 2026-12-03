@@ -13,7 +13,7 @@ la hoja de Terasic para esa tarjeta.
    python3 modelo/generar_rom_vhdl.py --csv mis_datos.csv
    ```
    El CSV lleva k en la primera línea y un punto por línea (`x0,x1,...`). El script
-   reescribe `rtl/rom_contenido_pkg.vhd` e imprime los centros que debe mostrar la LCD.
+   reescribe `rtl/rom_datos.vhd` e imprime los centros que debe mostrar la LCD.
 2. Abrir `quartus/kmedoides.qpf` en Quartus Prime (Lite 18 o posterior).
 3. *Processing → Start Compilation*.
 4. Revisar en el informe:
@@ -58,7 +58,8 @@ Solo `rtl/top_de2_115.vhd` y `quartus/kmedoides.qsf` dependen de la DE2-115:
 * El procesador (`k_medoides.vhd` y lo que instancia) es independiente de la tarjeta.
 * `lcd_hd44780.vhd` usa el bus de 8 bits. Para la Spartan-3E Starter Kit (bus de
   4 bits) habría que cambiar el controlador.
-* `CLK_HZ` del nivel superior ajusta los tiempos de la LCD a otra frecuencia.
+* Los genéricos `LCD_T_*` del nivel superior dan los tiempos de la LCD en ciclos de
+  reloj; hay que recalcularlos si cambia la frecuencia.
 
 ## 4. Si no se cumple el tiempo a 50 MHz
 
@@ -68,6 +69,6 @@ analizador de tiempos marca holgura negativa:
 
 1. Bajar el reloj: el tiempo T se mide en ciclos, así que el resultado de la
    evaluación no cambia. Por ejemplo, un PLL a 40 MHz o un divisor a 25 MHz que
-   alimente a todo el sistema (y `CLK_HZ` acorde para la LCD).
+   alimente a todo el sistema (y los genéricos `LCD_T_*` acordes para la LCD).
 2. Alternativa sin bajar el reloj: registrar la decisión de corte en E2. Cuesta una
    ranura de emisión más por cada corte (algunos por ciento más de ciclos).

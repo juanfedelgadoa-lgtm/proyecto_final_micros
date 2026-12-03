@@ -1,36 +1,35 @@
 -- =============================================================================
 -- ram_salida.vhd
--- RAM de resultados: l = k posiciones, una por centro, con un solo bus de
--- datos bidireccional y un bus de direcciones (guía del proyecto).
+-- RAM de resultados: l = k posiciones (hasta 16), una por centro, con un solo
+-- bus de datos bidireccional y un bus de direcciones (guía del proyecto).
 --   * Palabra de 100 bits: coordenada r en los bits [10r+9 : 10r], en
 --     complemento a 2 (misma codificación que la ROM). Coordenadas r >= D = 0.
 --   * hab = '1' (habilitador general de escritura): el procesador conduce el
 --     bus y cada pulso escribe la posición dir en el flanco de subida.
 --   * hab = '0': la RAM conduce el bus con el contenido de dir (lectura
 --     síncrona, un ciclo de latencia). Solo se lee cuando ya hay respuesta.
+-- Dentro de la FPGA el bus de tres estados se convierte en multiplexores
+-- (Quartus y XST lo hacen automáticamente).
 -- =============================================================================
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
+use work.kmed_pkg.all;
 
 entity ram_salida is
-  generic (
-    W_DIR : natural := 4;
-    W_DAT : natural := 100
-  );
   port (
     clk   : in    std_logic;
     hab   : in    std_logic;
     pulso : in    std_logic;
-    dir   : in    std_logic_vector(W_DIR-1 downto 0);
-    datos : inout std_logic_vector(W_DAT-1 downto 0)
+    dir   : in    t_grp;
+    datos : inout t_centro
   );
 end entity ram_salida;
 
 architecture rtl of ram_salida is
-  type t_mem is array (natural range 0 to 2**W_DIR - 1) of std_logic_vector(W_DAT-1 downto 0);
+  type t_mem is array (0 to 15) of t_centro;
   signal mem : t_mem := (others => (others => '0'));
-  signal q   : std_logic_vector(W_DAT-1 downto 0) := (others => '0');
+  signal q   : t_centro := (others => '0');
 begin
 
   process (clk)

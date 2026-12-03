@@ -26,7 +26,7 @@ from typing import List, Sequence, Tuple
 Punto = Tuple[int, ...]
 
 ANCHO_ROM = 18
-RONDAS_MAX = 255          # tope de rondas del hardware (genérico RONDAS_MAX)
+RONDAS_MAX = 255          # tope de rondas del hardware (RONDA_ULTIMA en kmed_pkg.vhd)
 
 
 # --------------------------------------------------------------------------- algoritmo

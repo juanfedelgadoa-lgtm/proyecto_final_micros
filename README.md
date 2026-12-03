@@ -6,8 +6,9 @@ Universidad Distrital Francisco José de Caldas
 Procesador que lee m puntos de 2 a 10 dimensiones desde una ROM, los agrupa en k
 grupos (2 a 15) con el algoritmo K-medoides y distancia Manhattan, escribe un centro
 por posición en la RAM de salida y permite consultarlos en la LCD con los switches.
-Diseño con caja negra, caja gris (UC + CD) y carta ASM; VHDL solo con `std_logic` y
-`std_logic_vector`, sin `variable` ni `integer` en el hardware.
+Diseño con caja negra, caja gris (UC + CD) y carta ASM. El VHDL sintetizable usa
+solo `std_logic` y `std_logic_vector`: sin variables, sin `integer`, sin tipos
+enumerados, sin funciones ni ciclos ([`docs/04_reglas_vhdl.md`](docs/04_reglas_vhdl.md)).
 
 ## Resultado
 
@@ -32,33 +33,35 @@ Qué cambia respecto al diseño v2.0 y por qué: [`docs/01_diseno.md`](docs/01_d
 
 ```
 rtl/                    VHDL sintetizable
-  kmed_pkg.vhd          anchos, formato de la cabecera, tipos
+  kmed_pkg.vhd          subtipos std_logic_vector y constantes
   k_medoides.vhd        procesador (caja gris: UC + CD)
   unidad_control.vhd    FSM de 15 estados + decisiones del motor de distancia
   camino_datos.vhd      registros, 5 unidades aritméticas, memorias X, G, L y banco C
-  ram_dp.vhd            RAM bipuerto con lectura síncrona (M9K)
+  ram_x/ram_g/ram_l.vhd memorias X, G y L: RAM bipuerto con lectura síncrona
   ram_salida.vhd        RAM de resultados con bus bidireccional
-  rom_datos.vhd         ROM de prueba (contenido en rom_contenido_pkg.vhd, generado)
+  rom_datos.vhd         ROM de prueba con los datos (generada)
   presentacion.vhd      texto de la LCD (centros, T, mensajes)
-  bcd_secuencial.vhd    binario a decimal sin sumadores
+  bcd_secuencial.vhd    binario a decimal sin sumadores (usa ajuste_bcd.vhd)
   lcd_hd44780.vhd       controlador de la LCD 16x2
   hex7seg.vhd           displays de 7 segmentos
   top_de2_115.vhd       nivel superior para la DE2-115
 sim/
   tb_k_medoides.vhd     banco de pruebas del procesador contra el modelo
   tb_sistema.vhd        tarjeta completa con un modelo de la LCD
-  simular.sh            compila con GHDL y corre todos los casos
+  simular.sh            revisa las reglas, compila con GHDL y corre todos los casos
+  revisar_reglas.py     comprueba las reglas de codificación sobre rtl/
   casos/                ROM y resultados esperados de cada caso (generados)
 modelo/
   kmedoides_ref.py      modelo de referencia, formato de ROM, juegos de datos
   generar_casos.py      escribe sim/casos/
-  generar_rom_vhdl.py   escribe rtl/rom_contenido_pkg.vhd para la tarjeta
+  generar_rom_vhdl.py   escribe rtl/rom_datos.vhd para la tarjeta
   comparar_ciclos.py    ciclos de v2.0 (su modelo) frente a v3 (simulación)
 quartus/                proyecto de Quartus para la DE2-115 (.qpf, .qsf, .sdc)
 docs/
   01_diseno.md          documento de diseño: caja negra y gris, algoritmo, ASM, recursos
   02_verificacion.md    método de prueba y resultados
   03_tarjeta.md         compilación, programación y uso en la DE2-115
+  04_reglas_vhdl.md     cómo cumple el VHDL las reglas del curso
 ```
 
 ## Uso rápido
@@ -71,9 +74,9 @@ Simulación (GHDL 3 o posterior y Python 3):
 python3 modelo/comparar_ciclos.py # tabla de ciclos v2.0 frente a v3
 ```
 
-En ModelSim/Questa: compilar `rtl/*.vhd` (en el orden de `sim/simular.sh`) y los
-bancos de prueba con `-2008`, y ejecutar `tb_k_medoides` con
-`-gCASO=tablero -gCARPETA=<ruta a sim/casos>`.
+En ISim, ModelSim o Questa: compilar `rtl/*.vhd` en el orden de `sim/simular.sh` y
+los bancos de prueba (todo es VHDL-93), y ejecutar `tb_k_medoides` con los genéricos
+`CASO=tablero` y `CARPETA=<ruta a sim/casos>`.
 
 Tarjeta: abrir `quartus/kmedoides.qpf`, compilar y programar. KEY[0] = reset,
 KEY[1] = Inicio, SW[3:0] = grupo, SW[6:4] = página de coordenadas, SW[17] = ver T.

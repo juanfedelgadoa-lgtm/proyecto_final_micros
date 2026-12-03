@@ -30,42 +30,42 @@ architecture tb of tb_k_medoides is
 
   constant PER : time := 20 ns;   -- 50 MHz
 
-  type t_rom is array (0 to 2**W_DIRROM - 1) of std_logic_vector(W_ROM-1 downto 0);
+  type t_mem_rom is array (0 to 16383) of t_rom;
 
-  impure function cargar_rom (nombre : string) return t_rom is
+  impure function cargar_rom (nombre : string) return t_mem_rom is
     file f       : text open read_mode is nombre;
     variable l   : line;
-    variable w   : std_logic_vector(W_ROM-1 downto 0);
-    variable mem : t_rom := (others => (others => '0'));
+    variable w   : bit_vector(17 downto 0);
+    variable mem : t_mem_rom := (others => (others => '0'));
     variable i   : natural := 0;
   begin
     while not endfile(f) loop
       readline(f, l);
       read(l, w);
-      mem(i) := w;
+      mem(i) := to_stdlogicvector(w);
       i := i + 1;
     end loop;
     return mem;
   end function;
 
-  constant ROM : t_rom := cargar_rom(CARPETA & "/" & CASO & ".rom");
+  constant ROM : t_mem_rom := cargar_rom(CARPETA & "/" & CASO & ".rom");
 
   signal clk       : std_logic := '0';
   signal fin_sim   : boolean := false;
   signal rst       : std_logic := '1';
   signal inicio    : std_logic := '0';
-  signal x         : std_logic_vector(W_DIRROM-1 downto 0);
+  signal x         : t_dirrom;
   signal leer_rom  : std_logic;
-  signal y         : std_logic_vector(W_ROM-1 downto 0) := (others => '0');
-  signal dir_ram   : std_logic_vector(W_GRP-1 downto 0);
+  signal y         : t_rom := (others => '0');
+  signal dir_ram   : t_grp;
   signal hab_ram   : std_logic;
   signal pulso_ram : std_logic;
-  signal datos_ram : std_logic_vector(W_CENTRO-1 downto 0);
-  signal sel_grupo : std_logic_vector(W_GRP-1 downto 0) := (others => '0');
+  signal datos_ram : t_centro;
+  signal sel_grupo : t_grp := (others => '0');
   signal final     : std_logic;
-  signal t_ciclos  : std_logic_vector(W_T-1 downto 0);
-  signal k_menos1  : std_logic_vector(W_GRP-1 downto 0);
-  signal d_menos1  : std_logic_vector(W_DIM-1 downto 0);
+  signal t_ciclos  : t_tiempo;
+  signal k_menos1  : t_grp;
+  signal d_menos1  : t_dim;
 
   signal pulsos     : natural := 0;
   signal dir_mala   : boolean := false;
@@ -92,7 +92,6 @@ begin
               t_ciclos => t_ciclos, k_menos1 => k_menos1, d_menos1 => d_menos1);
 
   ram : entity work.ram_salida
-    generic map (W_DIR => W_GRP, W_DAT => W_CENTRO)
     port map (clk => clk, hab => hab_ram, pulso => pulso_ram, dir => dir_ram, datos => datos_ram);
 
   -- vigila los pulsos de escritura: deben ir a 0, 1, ..., k-1 en orden
@@ -118,8 +117,8 @@ begin
     variable v       : integer;
     variable errores : natural := 0;
     variable ciclos  : natural;
-    variable t1      : std_logic_vector(W_T-1 downto 0);
-    variable coord   : std_logic_vector(W_COORD-1 downto 0);
+    variable t1      : t_tiempo;
+    variable coord   : t_coord;
     variable pasadas : natural;
 
     procedure esperar_ciclos (n : natural) is
@@ -181,10 +180,10 @@ begin
         errores := errores + 1;
       end if;
       for j in 0 to k - 1 loop
-        sel_grupo <= std_logic_vector(to_unsigned(j, W_GRP));
+        sel_grupo <= std_logic_vector(to_unsigned(j, 4));
         esperar_ciclos(3);
         readline(fe, l);
-        for r in 0 to D_MAX - 1 loop
+        for r in 0 to 9 loop
           coord := datos_ram(10*r + 9 downto 10*r);
           if r < d then
             read(l, v);

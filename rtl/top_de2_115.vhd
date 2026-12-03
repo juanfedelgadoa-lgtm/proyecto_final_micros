@@ -18,7 +18,11 @@ use work.kmed_pkg.all;
 
 entity top_de2_115 is
   generic (
-    CLK_HZ : natural := 50000000
+    -- tiempos de la LCD en ciclos del reloj de 50 MHz (ver lcd_hd44780.vhd)
+    LCD_T_ENC    : std_logic_vector(23 downto 0) := x"0F4240";   -- 20 ms
+    LCD_T_PULSO  : std_logic_vector(23 downto 0) := x"000032";   -- 1 us
+    LCD_T_ORDEN  : std_logic_vector(23 downto 0) := x"0009C4";   -- 50 us
+    LCD_T_BORRAR : std_logic_vector(23 downto 0) := x"0186A0"    -- 2 ms
   );
   port (
     CLOCK_50 : in  std_logic;
@@ -43,17 +47,17 @@ architecture estructural of top_de2_115 is
   signal key1_ant       : std_logic := '1';
   signal rst, inicio    : std_logic := '0';
 
-  signal x         : std_logic_vector(W_DIRROM-1 downto 0);
+  signal x         : t_dirrom;
   signal leer_rom  : std_logic;
-  signal y         : std_logic_vector(W_ROM-1 downto 0);
-  signal dir_ram   : std_logic_vector(W_GRP-1 downto 0);
+  signal y         : t_rom;
+  signal dir_ram   : t_grp;
   signal hab_ram   : std_logic;
   signal pulso_ram : std_logic;
-  signal datos_ram : std_logic_vector(W_CENTRO-1 downto 0);
+  signal datos_ram : t_centro;
   signal final     : std_logic;
-  signal t_ciclos  : std_logic_vector(W_T-1 downto 0);
-  signal k_menos1  : std_logic_vector(W_GRP-1 downto 0);
-  signal d_menos1  : std_logic_vector(W_DIM-1 downto 0);
+  signal t_ciclos  : t_tiempo;
+  signal k_menos1  : t_grp;
+  signal d_menos1  : t_dim;
   signal idx       : std_logic_vector(4 downto 0);
   signal codigo    : std_logic_vector(7 downto 0);
 
@@ -84,7 +88,6 @@ begin
               t_ciclos => t_ciclos, k_menos1 => k_menos1, d_menos1 => d_menos1);
 
   ram : entity work.ram_salida
-    generic map (W_DIR => W_GRP, W_DAT => W_CENTRO)
     port map (clk => CLOCK_50, hab => hab_ram, pulso => pulso_ram,
               dir => dir_ram, datos => datos_ram);
 
@@ -95,7 +98,8 @@ begin
               centro => datos_ram, idx => idx, codigo => codigo);
 
   lcd : entity work.lcd_hd44780
-    generic map (CLK_HZ => CLK_HZ)
+    generic map (T_ENC => LCD_T_ENC, T_PULSO => LCD_T_PULSO,
+                 T_ORDEN => LCD_T_ORDEN, T_BORRAR => LCD_T_BORRAR)
     port map (clk => CLOCK_50, rst => rst, idx => idx, codigo => codigo,
               lcd_data => LCD_DATA, lcd_en => LCD_EN, lcd_rs => LCD_RS, lcd_rw => LCD_RW);
 

@@ -77,8 +77,9 @@ La guía asigna 4 bits a k y 7 bits a "datos por dimensión", pero admite m = 10
 dice dónde va D. Este formato conserva el campo de 4 bits del número de grupos,
 amplía el conteo a 10 bits y agrega D. Cada campo guarda el último índice (valor − 1),
 así m = 1024 cabe en 10 bits y la UC no necesita restar. **Hay que confirmarlo con el
-docente**; si cambia, solo se modifican las constantes `CAB_*` de `rtl/kmed_pkg.vhd`
-y la función `codificar_rom` de `modelo/kmedoides_ref.py`.
+docente**; si cambia, solo se modifican las tres rebanadas de `rom_dato` en el registro
+de configuración de `rtl/camino_datos.vhd` y la función `codificar_rom` de
+`modelo/kmedoides_ref.py`.
 
 **Formato de la RAM de salida.** La guía pide l = k posiciones con la codificación de
 la ROM. Cada posición j guarda el centro del grupo j completo en una palabra de
@@ -105,7 +106,7 @@ flowchart LR
 
 | Bloque | Tipo | Contenido |
 |---|---|---|
-| UC (`unidad_control.vhd`) | secuencial + combinacional | Registro de estado y toda la lógica de decisión: siguiente estado, selectores de multiplexores, habilitaciones de registros y memorias, y las decisiones de E2 (corte, completo, cero, fin de búsqueda, anulación de elementos en vuelo). |
+| UC (`unidad_control.vhd`) | secuencial + combinacional | Registro de estado de 4 bits (15 estados codificados en binario) y toda la lógica de decisión: siguiente estado, selectores de multiplexores, habilitaciones de registros y memorias, y las decisiones de E2 (corte, completo, cero, fin de búsqueda, anulación de elementos en vuelo). |
 | CD (`camino_datos.vhd`) | secuencial + combinacional | Todos los registros, las 3 RAM internas, el banco C, las 5 unidades aritméticas, multiplexores y comparadores de igualdad que informan a la UC. |
 | X | RAM bipuerto | Coordenadas. Dirección `i & r` (14 bits). Puerto A: escritura en la carga; lectura del punto i (Cercano), del candidato p (Medoide) o del centro de salida. Puerto B: lectura de C[h] (Cercano) o del compañero q (Medoide). |
 | G | RAM bipuerto | Etiqueta de grupo de cada punto. Puerto A escribe; puerto B lee la etiqueta previa (Cercano) o barre el grupo (lista). |
@@ -326,7 +327,7 @@ stateDiagram-v2
 
 Contar y Hab_RAM valen 1 en todos los estados menos REPOSO y FIN. Leer_ROM vale 1
 en CAB0, CAB y CARGA. El reset lleva a REPOSO desde cualquier estado. El tope de
-rondas (`RONDAS_MAX`, 255 por omisión) fuerza la salida a S_LEE0 al final de una
+rondas (constante `RONDA_ULTIMA` de `kmed_pkg.vhd`: 255 rondas) fuerza la salida a S_LEE0 al final de una
 ronda de Medoide; no se alcanza en ninguno de los casos de prueba.
 
 ### 5.1 Bloques ASM por estado
@@ -453,8 +454,8 @@ guía está en RAM y sumadores, que es donde v3 ahorra.
 2. **RAM de salida ancha.** Una palabra de 100 bits por centro (l posiciones). Si el
    docente pide una coordenada por palabra, cambia solo el bloque de salida
    (S_LEE…S_ESC escribirían D palabras por centro).
-3. **Tope de rondas.** `RONDAS_MAX = 255`. La guía no lo exige; en clase se mencionó un
-   máximo de iteraciones. Se puede cambiar con el genérico de `k_medoides`.
+3. **Tope de rondas.** 255 rondas. La guía no lo exige; en clase se mencionó un
+   máximo de iteraciones. Se cambia con la constante `RONDA_ULTIMA` de `kmed_pkg.vhd`.
 4. **Frecuencia.** La ruta más larga va de los registros de E2 al contador de emisión
    (U3 → U4 → decisión → U5). Falta medirla con el analizador de tiempos de Quartus a
    50 MHz. Si no cumple, T no cambia (cuenta ciclos): basta con bajar el reloj.

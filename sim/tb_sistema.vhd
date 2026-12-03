@@ -6,7 +6,8 @@
 --     escrituras (flanco de bajada de E) y se compara con el texto esperado.
 --   * Una segunda instancia de presentacion, con un centro armado a mano,
 --     comprueba el formato de números pequeños, negativos y extremos.
--- CLK_HZ se reduce para acortar las esperas de la LCD en simulación.
+-- Los tiempos de la LCD se reducen para acortar la simulación.
+-- T se lee de los displays HEX7..HEX0 (el banco de pruebas es VHDL-93).
 -- =============================================================================
 library ieee;
 use ieee.std_logic_1164.all;
@@ -38,12 +39,27 @@ architecture tb of tb_sistema is
   -- presentación con datos armados
   signal p_idx    : std_logic_vector(4 downto 0) := (others => '0');
   signal p_codigo : std_logic_vector(7 downto 0);
-  signal p_centro : std_logic_vector(W_CENTRO-1 downto 0);
+  signal p_centro : t_centro;
   signal p_pagina : std_logic_vector(2 downto 0) := "000";
 
   function c2 (v : integer) return std_logic_vector is
   begin
-    return std_logic_vector(to_signed(v, W_COORD));
+    return std_logic_vector(to_signed(v, 10));
+  end function;
+
+  -- 7 segmentos (activo en bajo) -> dígito hexadecimal
+  function hex_de (seg : std_logic_vector(6 downto 0)) return natural is
+  begin
+    case seg is
+      when "1000000" => return 0;  when "1111001" => return 1;
+      when "0100100" => return 2;  when "0110000" => return 3;
+      when "0011001" => return 4;  when "0010010" => return 5;
+      when "0000010" => return 6;  when "1111000" => return 7;
+      when "0000000" => return 8;  when "0010000" => return 9;
+      when "0001000" => return 10; when "0000011" => return 11;
+      when "1000110" => return 12; when "0100001" => return 13;
+      when "0000110" => return 14; when others    => return 15;
+    end case;
   end function;
 
 begin
@@ -51,7 +67,8 @@ begin
   clk <= not clk after PER / 2 when not fin_sim else '0';
 
   dut : entity work.top_de2_115
-    generic map (CLK_HZ => 1000000)          -- esperas de LCD 50 veces más cortas
+    generic map (LCD_T_ENC => x"004E20", LCD_T_PULSO => x"000001",   -- esperas de la LCD
+                 LCD_T_ORDEN => x"000032", LCD_T_BORRAR => x"0007D0")  -- 50 veces más cortas
     port map (CLOCK_50 => clk, KEY => KEY, SW => SW, LEDG => LEDG, LEDR => LEDR,
               HEX0 => HEX0, HEX1 => HEX1, HEX2 => HEX2, HEX3 => HEX3,
               HEX4 => HEX4, HEX5 => HEX5, HEX6 => HEX6, HEX7 => HEX7,
@@ -175,8 +192,9 @@ begin
     while LEDG(0) /= '1' loop
       ciclos(100);
     end loop;
-    report "Final activo con T = " & integer'image(to_integer(unsigned(
-      << signal .tb_sistema.dut.t_ciclos : std_logic_vector(31 downto 0) >>)));
+    t_val := hex_de(HEX0) + 16 * (hex_de(HEX1) + 16 * (hex_de(HEX2) + 16 * (hex_de(HEX3) +
+             16 * (hex_de(HEX4) + 16 * (hex_de(HEX5) + 16 * (hex_de(HEX6) + 16 * hex_de(HEX7)))))));
+    report "Final activo con T = " & integer'image(t_val);
 
     SW <= (others => '0');                            -- grupo 0, página 0
     refrescar;
@@ -200,7 +218,6 @@ begin
 
     SW <= "10" & x"0000";                             -- tiempo
     refrescar;
-    t_val := to_integer(unsigned(<< signal .tb_sistema.dut.t_ciclos : std_logic_vector(31 downto 0) >>));
     t_txt := (others => ' ');
     resto := t_val;
     for i in 16 downto 7 loop

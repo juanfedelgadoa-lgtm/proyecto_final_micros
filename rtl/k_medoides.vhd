@@ -15,28 +15,25 @@ use ieee.std_logic_1164.all;
 use work.kmed_pkg.all;
 
 entity k_medoides is
-  generic (
-    RONDAS_MAX : natural := 255
-  );
   port (
     clk       : in    std_logic;
     rst       : in    std_logic;
     inicio    : in    std_logic;
     -- ROM
-    x         : out   std_logic_vector(W_DIRROM-1 downto 0);
+    x         : out   t_dirrom;
     leer_rom  : out   std_logic;
-    y         : in    std_logic_vector(W_ROM-1 downto 0);
+    y         : in    t_rom;
     -- RAM de salida
-    dir_ram   : out   std_logic_vector(W_GRP-1 downto 0);
+    dir_ram   : out   t_grp;
     hab_ram   : out   std_logic;
     pulso_ram : out   std_logic;
-    datos_ram : inout std_logic_vector(W_CENTRO-1 downto 0);
+    datos_ram : inout t_centro;
     -- consulta y estado
-    sel_grupo : in    std_logic_vector(W_GRP-1 downto 0);
+    sel_grupo : in    t_grp;
     final     : out   std_logic;
-    t_ciclos  : out   std_logic_vector(W_T-1 downto 0);
-    k_menos1  : out   std_logic_vector(W_GRP-1 downto 0);
-    d_menos1  : out   std_logic_vector(W_DIM-1 downto 0)
+    t_ciclos  : out   t_tiempo;
+    k_menos1  : out   t_grp;
+    d_menos1  : out   t_dim
   );
 end entity k_medoides;
 
@@ -96,7 +93,6 @@ begin
       g_eq_j => g_eq_j, qd_eq_ant => qd_eq_ant, qd_eq_m => qd_eq_m);
 
   cd : entity work.camino_datos
-    generic map (RONDAS_MAX => RONDAS_MAX)
     port map (
       clk => clk, rst => rst,
       rom_dir => x, rom_dato => y,

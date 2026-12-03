@@ -1,19 +1,20 @@
 -- =============================================================================
 -- presentacion.vhd
 -- Contenido de la LCD 16x2. El controlador de la pantalla pide el carácter
--- idx (0..15 línea 1, 16..31 línea 2) y este bloque devuelve su código ASCII.
+-- idx (0..31: 0..15 línea 1, 16..31 línea 2) y este bloque devuelve su
+-- código ASCII. Los textos fijos son tablas (ROM de 32 x 8 bits).
 --
 -- Pantallas:
 --   reposo      "K-medoides FPGA " / "KEY1 = Inicio   "
 --   procesando  "Procesando...   " / "                "
---   centro      "C03  x0 =  -512 " / "C03  x1 =  +511 "
---               (SW[3:0] = posición de la RAM, SW[6:4] = página p:
---                coordenadas 2p y 2p+1)
+--   centro      "C03  x0 = -512  " / "C03  x1 = +511  "
+--               (sel_grupo = posición de la RAM; pagina p: coordenadas 2p, 2p+1)
 --   fuera       "Grupo 12 no     " / "existe, k = 04  "
---   tiempo      "T (ciclos):     " / "      1854202   " (SW17 = 1)
+--   tiempo      "T (ciclos):     " / "         1854202"
 --
--- Las conversiones a decimal usan bcd_secuencial (sin sumadores). Este bloque
--- es periférico: sus contadores no forman parte del procesador K-medoides.
+-- Organización: FSM que ordena tres conversiones a decimal (coordenada A,
+-- coordenada B y T) + registros de resultados + lógica combinacional de texto.
+-- Periférico de la LCD (fuera del procesador K-medoides).
 -- =============================================================================
 library ieee;
 use ieee.std_logic_1164.all;
@@ -27,12 +28,12 @@ entity presentacion is
     final     : in  std_logic;
     procesando: in  std_logic;
     modo_t    : in  std_logic;
-    sel_grupo : in  std_logic_vector(W_GRP-1 downto 0);
+    sel_grupo : in  t_grp;
     pagina    : in  std_logic_vector(2 downto 0);
-    k_menos1  : in  std_logic_vector(W_GRP-1 downto 0);
-    d_menos1  : in  std_logic_vector(W_DIM-1 downto 0);
-    t_ciclos  : in  std_logic_vector(W_T-1 downto 0);
-    centro    : in  std_logic_vector(W_CENTRO-1 downto 0);   -- bus de la RAM
+    k_menos1  : in  t_grp;
+    d_menos1  : in  t_dim;
+    t_ciclos  : in  t_tiempo;
+    centro    : in  t_centro;                        -- bus de la RAM de salida
     idx       : in  std_logic_vector(4 downto 0);
     codigo    : out std_logic_vector(7 downto 0)
   );
@@ -40,80 +41,53 @@ end entity presentacion;
 
 architecture rtl of presentacion is
 
-  type t_texto is array (0 to 31) of character;
-  constant TXT_REPOSO : t_texto := "K-medoides FPGA KEY1 = Inicio   ";
-  constant TXT_PROC   : t_texto := "Procesando...                   ";
-  constant TXT_TIEMPO : t_texto := "T (ciclos):                     ";
-  constant TXT_FUERA  : t_texto := "Grupo    no     existe, k =     ";
-  constant TXT_CENTRO : t_texto := "C    x  =       C    x  =       ";
+  type t_texto is array (0 to 31) of std_logic_vector(7 downto 0);
+  -- reposo: "K-medoides FPGA " / "KEY1 = Inicio   "
+  constant TXT_REPOSO : t_texto := (
+    x"4B", x"2D", x"6D", x"65", x"64", x"6F", x"69", x"64",
+    x"65", x"73", x"20", x"46", x"50", x"47", x"41", x"20",
+    x"4B", x"45", x"59", x"31", x"20", x"3D", x"20", x"49",
+    x"6E", x"69", x"63", x"69", x"6F", x"20", x"20", x"20");
+  -- procesando: "Procesando...   " / "                "
+  constant TXT_PROC : t_texto := (
+    x"50", x"72", x"6F", x"63", x"65", x"73", x"61", x"6E",
+    x"64", x"6F", x"2E", x"2E", x"2E", x"20", x"20", x"20",
+    x"20", x"20", x"20", x"20", x"20", x"20", x"20", x"20",
+    x"20", x"20", x"20", x"20", x"20", x"20", x"20", x"20");
+  -- tiempo: "T (ciclos):     " / "                "
+  constant TXT_TIEMPO : t_texto := (
+    x"54", x"20", x"28", x"63", x"69", x"63", x"6C", x"6F",
+    x"73", x"29", x"3A", x"20", x"20", x"20", x"20", x"20",
+    x"20", x"20", x"20", x"20", x"20", x"20", x"20", x"20",
+    x"20", x"20", x"20", x"20", x"20", x"20", x"20", x"20");
+  -- grupo inexistente: "Grupo    no     " / "existe, k =     "
+  constant TXT_FUERA : t_texto := (
+    x"47", x"72", x"75", x"70", x"6F", x"20", x"20", x"20",
+    x"20", x"6E", x"6F", x"20", x"20", x"20", x"20", x"20",
+    x"65", x"78", x"69", x"73", x"74", x"65", x"2C", x"20",
+    x"6B", x"20", x"3D", x"20", x"20", x"20", x"20", x"20");
+  -- plantilla de centro: "C    x  =       " / "C    x  =       "
+  constant TXT_CENTRO : t_texto := (
+    x"43", x"20", x"20", x"20", x"20", x"78", x"20", x"20",
+    x"3D", x"20", x"20", x"20", x"20", x"20", x"20", x"20",
+    x"43", x"20", x"20", x"20", x"20", x"78", x"20", x"20",
+    x"3D", x"20", x"20", x"20", x"20", x"20", x"20", x"20");
 
-  -- ------------------------------------------------------------ utilidades
-  function ascii (c : character) return std_logic_vector is
-  begin
-    return std_logic_vector(to_unsigned(character'pos(c), 8));
-  end function;
+  constant C_ESP   : std_logic_vector(7 downto 0) := x"20";   -- ' '
+  constant C_MAS   : std_logic_vector(7 downto 0) := x"2B";   -- '+'
+  constant C_MENOS : std_logic_vector(7 downto 0) := x"2D";   -- '-'
 
-  function digito (d : std_logic_vector(3 downto 0)) return std_logic_vector is
-  begin
-    return "0011" & d;                               -- '0' + d
-  end function;
+  -- FSM de conversiones
+  constant S_A     : std_logic_vector(2 downto 0) := "000";
+  constant S_A_ESP : std_logic_vector(2 downto 0) := "001";
+  constant S_B     : std_logic_vector(2 downto 0) := "010";
+  constant S_B_ESP : std_logic_vector(2 downto 0) := "011";
+  constant S_T     : std_logic_vector(2 downto 0) := "100";
+  constant S_T_ESP : std_logic_vector(2 downto 0) := "101";
+  signal est, sig_est : std_logic_vector(2 downto 0) := S_A;
+  signal ld_a, ld_b, ld_t, gd_a, gd_b, gd_t : std_logic;
 
-  -- 0..15 en dos dígitos ASCII (decenas & unidades)
-  function dos_digitos (v : std_logic_vector(3 downto 0)) return std_logic_vector is
-  begin
-    case v is
-      when "1010" => return x"3130";
-      when "1011" => return x"3131";
-      when "1100" => return x"3132";
-      when "1101" => return x"3133";
-      when "1110" => return x"3134";
-      when "1111" => return x"3135";
-      when others => return x"30" & "0011" & v;
-    end case;
-  end function;
-
-  -- k = (k-1) + 1 en dos dígitos, por tabla
-  function k_texto (v : std_logic_vector(3 downto 0)) return std_logic_vector is
-  begin
-    case v is
-      when "0000" => return x"3031";
-      when "0001" => return x"3032";
-      when "0010" => return x"3033";
-      when "0011" => return x"3034";
-      when "0100" => return x"3035";
-      when "0101" => return x"3036";
-      when "0110" => return x"3037";
-      when "0111" => return x"3038";
-      when "1000" => return x"3039";
-      when "1001" => return x"3130";
-      when "1010" => return x"3131";
-      when "1011" => return x"3132";
-      when "1100" => return x"3133";
-      when "1101" => return x"3134";
-      when others => return x"3135";
-    end case;
-  end function;
-
-  function coordenada (w : std_logic_vector(W_CENTRO-1 downto 0);
-                       r : std_logic_vector(3 downto 0)) return std_logic_vector is
-  begin
-    case r is
-      when "0000" => return w( 9 downto  0);
-      when "0001" => return w(19 downto 10);
-      when "0010" => return w(29 downto 20);
-      when "0011" => return w(39 downto 30);
-      when "0100" => return w(49 downto 40);
-      when "0101" => return w(59 downto 50);
-      when "0110" => return w(69 downto 60);
-      when "0111" => return w(79 downto 70);
-      when "1000" => return w(89 downto 80);
-      when others => return w(99 downto 90);
-    end case;
-  end function;
-
-  -- ------------------------------------------------------------ conversiones
-  type t_conv is (C_A, C_A_ESP, C_B, C_B_ESP, C_T, C_T_ESP);
-  signal fase     : t_conv := C_A;
+  -- registros y conversor
   signal bcd_ini  : std_logic := '0';
   signal bcd_in   : std_logic_vector(31 downto 0) := (others => '0');
   signal bcd_out  : std_logic_vector(39 downto 0);
@@ -122,112 +96,189 @@ architecture rtl of presentacion is
   signal neg_a, neg_b : std_logic := '0';
   signal bcd_t    : std_logic_vector(39 downto 0) := (others => '0');
 
-  signal ra, rb   : std_logic_vector(3 downto 0);
-  signal va, vb   : std_logic_vector(9 downto 0);
-  signal mag_a, mag_b : std_logic_vector(9 downto 0);
-
-  -- ------------------------------------------------------------ composición
-  signal p        : std_logic_vector(3 downto 0);      -- posición dentro de la línea
+  -- combinacional
+  signal ra, rb   : t_dim;
+  signal va, vb   : t_coord;
+  signal mag_a, mag_b : t_coord;
+  signal p        : std_logic_vector(3 downto 0);   -- columna dentro de la línea
   signal linea2   : std_logic;
-  signal r_lin    : std_logic_vector(3 downto 0);
+  signal r_lin    : t_dim;
   signal r_ok     : std_logic;
   signal bcd_lin  : std_logic_vector(11 downto 0);
   signal neg_lin  : std_logic;
   signal signo    : std_logic_vector(7 downto 0);
-  signal campo    : std_logic_vector(31 downto 0);     -- 4 caracteres del valor
-  signal mostrar  : std_logic_vector(9 downto 0);      -- dígitos de T visibles
+  signal campo    : std_logic_vector(31 downto 0);  -- 4 caracteres del valor
+  signal nz       : std_logic_vector(9 downto 0);   -- dígito de T distinto de 0
+  signal mostrar  : std_logic_vector(9 downto 0);   -- dígitos de T visibles
   signal fuera    : std_logic;
+  signal jj, kk   : std_logic_vector(15 downto 0);
   signal c_fijo, c_centro, c_tiempo, c_fuera : std_logic_vector(7 downto 0);
-  signal i_int    : std_logic_vector(4 downto 0);
-  signal jj, kk    : std_logic_vector(15 downto 0);
-  signal nz       : std_logic_vector(9 downto 0);
+  signal t_reposo, t_proc, t_centro, t_tiempo, t_fuera : std_logic_vector(7 downto 0);
 
 begin
 
+  -- ================================================= coordenadas a mostrar
   ra <= pagina & '0';
   rb <= pagina & '1';
-  va <= coordenada(centro, ra);
-  vb <= coordenada(centro, rb);
-  mag_a <= std_logic_vector(unsigned(not va) + 1) when va(9) = '1' else va;
-  mag_b <= std_logic_vector(unsigned(not vb) + 1) when vb(9) = '1' else vb;
+  with ra select va <=
+    centro(9 downto 0) when "0000",
+    centro(19 downto 10) when "0001",
+    centro(29 downto 20) when "0010",
+    centro(39 downto 30) when "0011",
+    centro(49 downto 40) when "0100",
+    centro(59 downto 50) when "0101",
+    centro(69 downto 60) when "0110",
+    centro(79 downto 70) when "0111",
+    centro(89 downto 80) when "1000",
+    centro(99 downto 90) when others;
+  with rb select vb <=
+    centro(9 downto 0) when "0000",
+    centro(19 downto 10) when "0001",
+    centro(29 downto 20) when "0010",
+    centro(39 downto 30) when "0011",
+    centro(49 downto 40) when "0100",
+    centro(59 downto 50) when "0101",
+    centro(69 downto 60) when "0110",
+    centro(79 downto 70) when "0111",
+    centro(89 downto 80) when "1000",
+    centro(99 downto 90) when others;
+
+  mag_a <= std_logic_vector(unsigned(not va) + "1") when va(9) = '1' else va;
+  mag_b <= std_logic_vector(unsigned(not vb) + "1") when vb(9) = '1' else vb;
 
   conv : entity work.bcd_secuencial
     port map (clk => clk, rst => rst, inicio => bcd_ini, bin => bcd_in,
               bcd => bcd_out, listo => bcd_listo);
 
-  -- convierte en ciclo: coordenada A, coordenada B y T
+  -- ================================================= FSM de conversiones
   process (clk)
   begin
     if rising_edge(clk) then
-      bcd_ini <= '0';
       if rst = '1' then
-        fase <= C_A;
+        est <= S_A;
       else
-        case fase is
-          when C_A =>
-            bcd_in <= "0000000000000000000000" & mag_a;  neg_a <= va(9);
-            bcd_ini <= '1'; fase <= C_A_ESP;
-          when C_A_ESP =>
-            if bcd_listo = '1' then bcd_a <= bcd_out(11 downto 0); fase <= C_B; end if;
-          when C_B =>
-            bcd_in <= "0000000000000000000000" & mag_b;  neg_b <= vb(9);
-            bcd_ini <= '1'; fase <= C_B_ESP;
-          when C_B_ESP =>
-            if bcd_listo = '1' then bcd_b <= bcd_out(11 downto 0); fase <= C_T; end if;
-          when C_T =>
-            bcd_in <= t_ciclos;
-            bcd_ini <= '1'; fase <= C_T_ESP;
-          when C_T_ESP =>
-            if bcd_listo = '1' then bcd_t <= bcd_out; fase <= C_A; end if;
-        end case;
+        est <= sig_est;
       end if;
     end if;
   end process;
 
-  -- ---------------------------------------------------------------- texto
-  i_int  <= idx;
-  jj     <= dos_digitos(sel_grupo);
-  kk     <= k_texto(k_menos1);
+  process (est, bcd_listo)
+  begin
+    sig_est <= est;
+    ld_a <= '0'; ld_b <= '0'; ld_t <= '0';
+    gd_a <= '0'; gd_b <= '0'; gd_t <= '0';
+    case est is
+      when S_A     => ld_a <= '1'; sig_est <= S_A_ESP;
+      when S_A_ESP => if bcd_listo = '1' then gd_a <= '1'; sig_est <= S_B; end if;
+      when S_B     => ld_b <= '1'; sig_est <= S_B_ESP;
+      when S_B_ESP => if bcd_listo = '1' then gd_b <= '1'; sig_est <= S_T; end if;
+      when S_T     => ld_t <= '1'; sig_est <= S_T_ESP;
+      when S_T_ESP => if bcd_listo = '1' then gd_t <= '1'; sig_est <= S_A; end if;
+      when others  => sig_est <= S_A;
+    end case;
+  end process;
+
+  -- ================================================= registros de resultados
+  process (clk)
+  begin
+    if rising_edge(clk) then
+      bcd_ini <= ld_a or ld_b or ld_t;
+      if ld_a = '1' then
+        bcd_in <= "0000000000000000000000" & mag_a;
+        neg_a  <= va(9);
+      elsif ld_b = '1' then
+        bcd_in <= "0000000000000000000000" & mag_b;
+        neg_b  <= vb(9);
+      elsif ld_t = '1' then
+        bcd_in <= t_ciclos;
+      end if;
+      if gd_a = '1' then bcd_a <= bcd_out(11 downto 0); end if;
+      if gd_b = '1' then bcd_b <= bcd_out(11 downto 0); end if;
+      if gd_t = '1' then bcd_t <= bcd_out; end if;
+    end if;
+  end process;
+
+  -- ================================================= texto
   p      <= idx(3 downto 0);
   linea2 <= idx(4);
   fuera  <= '1' when unsigned(sel_grupo) > unsigned(k_menos1) else '0';
+  with sel_grupo select jj <=
+    x"3030" when "0000",
+    x"3031" when "0001",
+    x"3032" when "0010",
+    x"3033" when "0011",
+    x"3034" when "0100",
+    x"3035" when "0101",
+    x"3036" when "0110",
+    x"3037" when "0111",
+    x"3038" when "1000",
+    x"3039" when "1001",
+    x"3130" when "1010",
+    x"3131" when "1011",
+    x"3132" when "1100",
+    x"3133" when "1101",
+    x"3134" when "1110",
+    x"3135" when others;
+  with k_menos1 select kk <=
+    x"3031" when "0000",
+    x"3032" when "0001",
+    x"3033" when "0010",
+    x"3034" when "0011",
+    x"3035" when "0100",
+    x"3036" when "0101",
+    x"3037" when "0110",
+    x"3038" when "0111",
+    x"3039" when "1000",
+    x"3130" when "1001",
+    x"3131" when "1010",
+    x"3132" when "1011",
+    x"3133" when "1100",
+    x"3134" when "1101",
+    x"3135" when others;
 
-  c_fijo <= ascii(TXT_REPOSO(to_integer(unsigned(i_int)))) when final = '0' and procesando = '0' else
-            ascii(TXT_PROC(to_integer(unsigned(i_int))));
+  -- tablas de texto fijo
+  t_reposo <= TXT_REPOSO(to_integer(unsigned(idx)));
+  t_proc   <= TXT_PROC(to_integer(unsigned(idx)));
+  t_centro <= TXT_CENTRO(to_integer(unsigned(idx)));
+  t_tiempo <= TXT_TIEMPO(to_integer(unsigned(idx)));
+  t_fuera  <= TXT_FUERA(to_integer(unsigned(idx)));
 
-  -- línea de un centro
+  c_fijo <= t_reposo when final = '0' and procesando = '0' else t_proc;
+
+  -- línea de un centro: "Cjj  xr = svvv  "
   r_lin   <= rb when linea2 = '1' else ra;
   r_ok    <= '1' when unsigned(r_lin) <= unsigned(d_menos1) else '0';
   bcd_lin <= bcd_b when linea2 = '1' else bcd_a;
   neg_lin <= neg_b when linea2 = '1' else neg_a;
-  signo   <= ascii('-') when neg_lin = '1' else ascii('+');
-  campo   <= ascii(' ') & ascii(' ') & signo & digito(bcd_lin(3 downto 0))
+  signo   <= C_MENOS when neg_lin = '1' else C_MAS;
+  campo   <= C_ESP & C_ESP & signo & "0011" & bcd_lin(3 downto 0)
                when bcd_lin(11 downto 4) = "00000000" else
-             ascii(' ') & signo & digito(bcd_lin(7 downto 4)) & digito(bcd_lin(3 downto 0))
+             C_ESP & signo & "0011" & bcd_lin(7 downto 4) & "0011" & bcd_lin(3 downto 0)
                when bcd_lin(11 downto 8) = "0000" else
-             signo & digito(bcd_lin(11 downto 8)) & digito(bcd_lin(7 downto 4)) & digito(bcd_lin(3 downto 0));
+             signo & "0011" & bcd_lin(11 downto 8) & "0011" & bcd_lin(7 downto 4) &
+               "0011" & bcd_lin(3 downto 0);
 
-  process (p, jj, r_lin, r_ok, campo, i_int)
+  process (p, jj, r_lin, r_ok, campo, t_centro)
   begin
-    c_centro <= ascii(TXT_CENTRO(to_integer(unsigned(i_int))));
+    c_centro <= t_centro;
     case p is
       when "0001" => c_centro <= jj(15 downto 8);
       when "0010" => c_centro <= jj(7 downto 0);
-      when "0101" => if r_ok = '0' then c_centro <= ascii(' '); end if;
-      when "0110" => if r_ok = '1' then c_centro <= digito(r_lin); else c_centro <= ascii(' '); end if;
-      when "1000" => if r_ok = '0' then c_centro <= ascii(' '); end if;
-      when "1010" => if r_ok = '1' then c_centro <= campo(31 downto 24); else c_centro <= ascii(' '); end if;
-      when "1011" => if r_ok = '1' then c_centro <= campo(23 downto 16); else c_centro <= ascii(' '); end if;
-      when "1100" => if r_ok = '1' then c_centro <= campo(15 downto 8);  else c_centro <= ascii(' '); end if;
-      when "1101" => if r_ok = '1' then c_centro <= campo(7 downto 0);   else c_centro <= ascii(' '); end if;
+      when "0101" => if r_ok = '0' then c_centro <= C_ESP; end if;
+      when "0110" => if r_ok = '1' then c_centro <= "0011" & r_lin; else c_centro <= C_ESP; end if;
+      when "1000" => if r_ok = '0' then c_centro <= C_ESP; end if;
+      when "1010" => if r_ok = '1' then c_centro <= campo(31 downto 24); else c_centro <= C_ESP; end if;
+      when "1011" => if r_ok = '1' then c_centro <= campo(23 downto 16); else c_centro <= C_ESP; end if;
+      when "1100" => if r_ok = '1' then c_centro <= campo(15 downto 8);  else c_centro <= C_ESP; end if;
+      when "1101" => if r_ok = '1' then c_centro <= campo(7 downto 0);   else c_centro <= C_ESP; end if;
       when others => null;
     end case;
   end process;
 
   -- pantalla de grupo inexistente
-  process (p, linea2, jj, kk, i_int)
+  process (p, linea2, jj, kk, t_fuera)
   begin
-    c_fuera <= ascii(TXT_FUERA(to_integer(unsigned(i_int))));
+    c_fuera <= t_fuera;
     if linea2 = '0' and p = "0110" then
       c_fuera <= jj(15 downto 8);
     elsif linea2 = '0' and p = "0111" then
@@ -239,31 +290,43 @@ begin
     end if;
   end process;
 
-  -- T: diez dígitos a partir de la columna 6, sin ceros a la izquierda
-  g_nz : for d in 0 to 9 generate
-    nz(d) <= '1' when bcd_t(4*d+3 downto 4*d) /= "0000" else '0';
-  end generate;
+  -- T: diez dígitos en las columnas 6..15, sin ceros a la izquierda
+  nz(0) <= '0' when bcd_t(3 downto 0) = "0000" else '1';
+  nz(1) <= '0' when bcd_t(7 downto 4) = "0000" else '1';
+  nz(2) <= '0' when bcd_t(11 downto 8) = "0000" else '1';
+  nz(3) <= '0' when bcd_t(15 downto 12) = "0000" else '1';
+  nz(4) <= '0' when bcd_t(19 downto 16) = "0000" else '1';
+  nz(5) <= '0' when bcd_t(23 downto 20) = "0000" else '1';
+  nz(6) <= '0' when bcd_t(27 downto 24) = "0000" else '1';
+  nz(7) <= '0' when bcd_t(31 downto 28) = "0000" else '1';
+  nz(8) <= '0' when bcd_t(35 downto 32) = "0000" else '1';
+  nz(9) <= '0' when bcd_t(39 downto 36) = "0000" else '1';
   mostrar(9) <= nz(9);
-  g_mostrar : for d in 8 downto 1 generate
-    mostrar(d) <= mostrar(d+1) or nz(d);
-  end generate;
+  mostrar(8) <= mostrar(9) or nz(8);
+  mostrar(7) <= mostrar(8) or nz(7);
+  mostrar(6) <= mostrar(7) or nz(6);
+  mostrar(5) <= mostrar(6) or nz(5);
+  mostrar(4) <= mostrar(5) or nz(4);
+  mostrar(3) <= mostrar(4) or nz(3);
+  mostrar(2) <= mostrar(3) or nz(2);
+  mostrar(1) <= mostrar(2) or nz(1);
   mostrar(0) <= '1';
 
-  process (p, linea2, bcd_t, mostrar, i_int)
+  process (p, linea2, bcd_t, mostrar, t_tiempo)
   begin
-    c_tiempo <= ascii(TXT_TIEMPO(to_integer(unsigned(i_int))));
+    c_tiempo <= t_tiempo;
     if linea2 = '1' then
       case p is
-        when "0110" => if mostrar(9) = '1' then c_tiempo <= digito(bcd_t(39 downto 36)); end if;
-        when "0111" => if mostrar(8) = '1' then c_tiempo <= digito(bcd_t(35 downto 32)); end if;
-        when "1000" => if mostrar(7) = '1' then c_tiempo <= digito(bcd_t(31 downto 28)); end if;
-        when "1001" => if mostrar(6) = '1' then c_tiempo <= digito(bcd_t(27 downto 24)); end if;
-        when "1010" => if mostrar(5) = '1' then c_tiempo <= digito(bcd_t(23 downto 20)); end if;
-        when "1011" => if mostrar(4) = '1' then c_tiempo <= digito(bcd_t(19 downto 16)); end if;
-        when "1100" => if mostrar(3) = '1' then c_tiempo <= digito(bcd_t(15 downto 12)); end if;
-        when "1101" => if mostrar(2) = '1' then c_tiempo <= digito(bcd_t(11 downto 8)); end if;
-        when "1110" => if mostrar(1) = '1' then c_tiempo <= digito(bcd_t(7 downto 4)); end if;
-        when "1111" => c_tiempo <= digito(bcd_t(3 downto 0));
+        when "0110" => if mostrar(9) = '1' then c_tiempo <= "0011" & bcd_t(39 downto 36); end if;
+        when "0111" => if mostrar(8) = '1' then c_tiempo <= "0011" & bcd_t(35 downto 32); end if;
+        when "1000" => if mostrar(7) = '1' then c_tiempo <= "0011" & bcd_t(31 downto 28); end if;
+        when "1001" => if mostrar(6) = '1' then c_tiempo <= "0011" & bcd_t(27 downto 24); end if;
+        when "1010" => if mostrar(5) = '1' then c_tiempo <= "0011" & bcd_t(23 downto 20); end if;
+        when "1011" => if mostrar(4) = '1' then c_tiempo <= "0011" & bcd_t(19 downto 16); end if;
+        when "1100" => if mostrar(3) = '1' then c_tiempo <= "0011" & bcd_t(15 downto 12); end if;
+        when "1101" => if mostrar(2) = '1' then c_tiempo <= "0011" & bcd_t(11 downto 8); end if;
+        when "1110" => if mostrar(1) = '1' then c_tiempo <= "0011" & bcd_t(7 downto 4); end if;
+        when "1111" => c_tiempo <= "0011" & bcd_t(3 downto 0);
         when others => null;
       end case;
     end if;

@@ -17,8 +17,9 @@
    procesador, RAM, presentación y controlador de la LCD. Un modelo del HD44780
    reconstruye la pantalla a partir de las escrituras del controlador y se compara
    con el texto esperado de cada pantalla.
-5. `sim/simular.sh` revisa además que todo el RTL sea VHDL-93 estricto
-   (`ghdl -a --std=93`), para que también lo acepten versiones antiguas de Quartus.
+5. `sim/simular.sh` primero ejecuta `sim/revisar_reglas.py` (reglas de codificación,
+   ver `04_reglas_vhdl.md`) y luego compila RTL y bancos de prueba como VHDL-93
+   estricto (`ghdl -a --std=93`), el estándar que aceptan ISE/XST, ISim y Quartus.
 
 ```bash
 python3 modelo/generar_casos.py       # opcional: simular.sh lo hace si faltan casos
@@ -94,7 +95,7 @@ Formato de números con un centro armado a mano: `+5`, `-7`, `+0`, `-512`, `+42`
 
 ## 5. Síntesis de comprobación con GHDL
 
-`ghdl --synth --std=08 k_medoides` (síntesis genérica, sin tecnología) informa:
+`ghdl --synth --std=93 k_medoides` (síntesis genérica, sin tecnología) informa:
 
 * RAM inferidas: X de 16 384 × 10, G de 1 024 × 4, L de 1 024 × 10 y el banco C de
   16 × 10 (C es pequeño; en Cyclone IV queda en registros porque se lee de forma

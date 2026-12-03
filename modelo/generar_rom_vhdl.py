@@ -1,4 +1,4 @@
-"""Genera rtl/rom_contenido_pkg.vhd con los datos que se cargan en la tarjeta.
+"""Genera rtl/rom_datos.vhd con los datos que se cargan en la tarjeta.
 
 Uso:
   python3 modelo/generar_rom_vhdl.py                  juego "separados" (por omisión)
@@ -16,7 +16,7 @@ import sys
 import kmedoides_ref as ref
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SALIDA = os.path.join(RAIZ, "rtl", "rom_contenido_pkg.vhd")
+SALIDA = os.path.join(RAIZ, "rtl", "rom_datos.vhd")
 
 
 def leer_csv(ruta):
@@ -42,7 +42,10 @@ def main():
 
     lineas = []
     lineas.append("-- " + "=" * 77)
-    lineas.append("-- rom_contenido_pkg.vhd  (GENERADO por modelo/generar_rom_vhdl.py, no editar)")
+    lineas.append("-- rom_datos.vhd  (GENERADO por modelo/generar_rom_vhdl.py, no editar)")
+    lineas.append("-- ROM de prueba con lectura síncrona (se infiere en bloques de RAM).")
+    lineas.append("--   Palabra 0: [17:14] k-1, [13:10] D-1, [9:0] m-1")
+    lineas.append("--   Palabras 1..m*D: coordenadas de 10 bits en complemento a 2 en [9:0]")
     lineas.append("-- Juego: {}   m = {}   D = {}   k = {}".format(nombre, len(X), len(X[0]), k))
     lineas.append("-- Centros esperados (posición de la RAM: coordenadas):")
     for j, c in enumerate(C):
@@ -50,15 +53,36 @@ def main():
     lineas.append("-- " + "=" * 77)
     lineas.append("library ieee;")
     lineas.append("use ieee.std_logic_1164.all;")
+    lineas.append("use ieee.numeric_std.all;")
+    lineas.append("use work.kmed_pkg.all;")
     lineas.append("")
-    lineas.append("package rom_contenido_pkg is")
-    lineas.append("  constant ROM_W_DIR : natural := {};".format(w_dir))
-    lineas.append("  type t_rom_contenido is array (natural range 0 to 2**ROM_W_DIR - 1) of std_logic_vector(17 downto 0);")
-    lineas.append("  constant ROM_CONTENIDO : t_rom_contenido := (")
+    lineas.append("entity rom_datos is")
+    lineas.append("  port (")
+    lineas.append("    clk  : in  std_logic;")
+    lineas.append("    leer : in  std_logic;")
+    lineas.append("    dir  : in  t_dirrom;")
+    lineas.append("    dato : out t_rom")
+    lineas.append("  );")
+    lineas.append("end entity rom_datos;")
+    lineas.append("")
+    lineas.append("architecture rtl of rom_datos is")
+    lineas.append("  type t_contenido is array (0 to {}) of t_rom;".format(2 ** w_dir - 1))
+    lineas.append("  constant CONTENIDO : t_contenido := (")
     for i, w in enumerate(palabras):
         lineas.append('    {:5d} => "{}",'.format(i, format(w, "018b")))
     lineas.append("    others => (others => '0'));")
-    lineas.append("end package rom_contenido_pkg;")
+    lineas.append("  signal q : t_rom := (others => '0');")
+    lineas.append("begin")
+    lineas.append("  process (clk)")
+    lineas.append("  begin")
+    lineas.append("    if rising_edge(clk) then")
+    lineas.append("      if leer = '1' then")
+    lineas.append("        q <= CONTENIDO(to_integer(unsigned(dir({} downto 0))));".format(w_dir - 1))
+    lineas.append("      end if;")
+    lineas.append("    end if;")
+    lineas.append("  end process;")
+    lineas.append("  dato <= q;")
+    lineas.append("end architecture rtl;")
     with open(SALIDA, "w") as f:
         f.write("\n".join(lineas) + "\n")
 

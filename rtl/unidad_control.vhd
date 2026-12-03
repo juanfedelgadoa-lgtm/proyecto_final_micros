@@ -103,10 +103,23 @@ end entity unidad_control;
 
 architecture rtl of unidad_control is
 
-  type t_estado is (E_REPOSO, E_CAB0, E_CAB, E_CARGA, E_CER,
-                    E_B_ANT, E_B_ANT2, E_B_SCAN, E_B_FIN, E_MED,
-                    E_S_LEE0, E_S_LEE, E_S_CAP, E_S_ESC, E_FIN);
-  signal estado, sig : t_estado := E_REPOSO;
+  -- Codificación binaria de los 15 estados (registro de estado de 4 bits)
+  constant E_REPOSO : std_logic_vector(3 downto 0) := "0000";
+  constant E_CAB0   : std_logic_vector(3 downto 0) := "0001";
+  constant E_CAB    : std_logic_vector(3 downto 0) := "0010";
+  constant E_CARGA  : std_logic_vector(3 downto 0) := "0011";
+  constant E_CER    : std_logic_vector(3 downto 0) := "0100";
+  constant E_B_ANT  : std_logic_vector(3 downto 0) := "0101";
+  constant E_B_ANT2 : std_logic_vector(3 downto 0) := "0110";
+  constant E_B_SCAN : std_logic_vector(3 downto 0) := "0111";
+  constant E_B_FIN  : std_logic_vector(3 downto 0) := "1000";
+  constant E_MED    : std_logic_vector(3 downto 0) := "1001";
+  constant E_S_LEE0 : std_logic_vector(3 downto 0) := "1010";
+  constant E_S_LEE  : std_logic_vector(3 downto 0) := "1011";
+  constant E_S_CAP  : std_logic_vector(3 downto 0) := "1100";
+  constant E_S_ESC  : std_logic_vector(3 downto 0) := "1101";
+  constant E_FIN    : std_logic_vector(3 downto 0) := "1110";
+  signal estado, sig : std_logic_vector(3 downto 0) := "0000";
 
   -- decisiones del motor de flujo
   signal en_flujo  : std_logic;
@@ -148,8 +161,6 @@ begin
            self_eq_lastl, i_eq_m, ie2_eq_m, j_eq_k, ronda_ult, emit, primera,
            cambio, mov, seed, hay_m, dos_m, v2, spi_eq_sp2, dif_g, dif_c,
            g_eq_j, qd_eq_ant, qd_eq_m, completo_i, sdone, kill_iss, skip)
-    -- fin de un grupo de Medoide: avanza j o decide la ronda
-    -- (se escribe como bloque repetido para no usar procedimientos con variables)
   begin
     -- valores por omisión
     sig <= estado;
@@ -422,6 +433,10 @@ begin
           x_clr <= '1';
           sig   <= E_CAB0;
         end if;
+
+      -- código sin usar ("1111"): volver al reposo
+      when others =>
+        sig <= E_REPOSO;
 
     end case;
   end process;

@@ -16,20 +16,22 @@ RAIZ="$(cd "$(dirname "$0")/.." && pwd)"
 SIM="$RAIZ/sim"
 GHDL="${GHDL:-ghdl}"
 TRABAJO="$SIM/trabajo"
-OPC=(--std=08 --workdir="$TRABAJO" -frelaxed)
+OPC=(--std=93 --workdir="$TRABAJO")
 
 RTL=(
   "$RAIZ/rtl/kmed_pkg.vhd"
-  "$RAIZ/rtl/ram_dp.vhd"
+  "$RAIZ/rtl/ram_x.vhd"
+  "$RAIZ/rtl/ram_g.vhd"
+  "$RAIZ/rtl/ram_l.vhd"
   "$RAIZ/rtl/ram_salida.vhd"
   "$RAIZ/rtl/camino_datos.vhd"
   "$RAIZ/rtl/unidad_control.vhd"
   "$RAIZ/rtl/k_medoides.vhd"
+  "$RAIZ/rtl/ajuste_bcd.vhd"
   "$RAIZ/rtl/bcd_secuencial.vhd"
   "$RAIZ/rtl/presentacion.vhd"
   "$RAIZ/rtl/lcd_hd44780.vhd"
   "$RAIZ/rtl/hex7seg.vhd"
-  "$RAIZ/rtl/rom_contenido_pkg.vhd"
   "$RAIZ/rtl/rom_datos.vhd"
   "$RAIZ/rtl/top_de2_115.vhd"
 )
@@ -41,13 +43,13 @@ fi
 rm -rf "$TRABAJO"
 mkdir -p "$TRABAJO"
 
-# 1) El RTL debe ser VHDL-93 válido (Quartus II antiguos no aceptan todo VHDL-2008)
-echo "== Revisión de sintaxis VHDL-93 del RTL"
-mkdir -p "$TRABAJO/v93"
-"$GHDL" -a --std=93 --workdir="$TRABAJO/v93" "${RTL[@]}"
+# 0) Reglas de codificación del curso sobre rtl/
+echo "== Reglas de codificación"
+python3 "$SIM/revisar_reglas.py"
 
-# 2) Compilación para simulación
-echo "== Compilación"
+# 1) Todo (RTL y bancos de prueba) se compila como VHDL-93 estricto,
+#    el estándar que aceptan ISE/XST, ISim y cualquier versión de Quartus.
+echo "== Compilación (VHDL-93 estricto)"
 "$GHDL" -a "${OPC[@]}" "${RTL[@]}" "$SIM/tb_k_medoides.vhd" "$SIM/tb_sistema.vhd"
 "$GHDL" -e "${OPC[@]}" tb_k_medoides
 "$GHDL" -e "${OPC[@]}" tb_sistema
