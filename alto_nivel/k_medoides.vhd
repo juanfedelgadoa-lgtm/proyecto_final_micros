@@ -44,6 +44,12 @@ use ieee.numeric_std.all;
 use work.kmed_pkg.all;
 
 entity k_medoides is
+  generic (
+    -- '1': la ROM entrega y un ciclo después de presentar x (ROM síncrona, como
+    --      rom_datos.vhd). '0': la ROM es combinacional (y cambia en el mismo
+    --      ciclo); el procesador registra y para trabajar con la misma latencia.
+    ROM_SINCRONA : std_logic := '1'
+  );
   port (
     clk       : in    std_logic;
     rst       : in    std_logic;
@@ -183,12 +189,22 @@ architecture comportamental of k_medoides is
   signal fg_res : t_idx;
   signal word_ins : t_centro;
   signal hab_i, contar : std_logic;
+  signal y_r, y_int : t_rom := (others => '0');   -- palabra de la ROM
 
 begin
 
   -- =================================================================== 1. memorias
+  -- ROM: con ROM combinacional se registra y para igualar la latencia de una ROM síncrona
+  process (clk)
+  begin
+    if rising_edge(clk) then
+      y_r <= y;
+    end if;
+  end process;
+  y_int <= y when ROM_SINCRONA = '1' else y_r;
+
   mem_x : entity work.ram_x
-    port map (clk => clk, we_a => we_x, dir_a => xa_dir, din_a => y(9 downto 0),
+    port map (clk => clk, we_a => we_x, dir_a => xa_dir, din_a => y_int(9 downto 0),
               dout_a => xa_q, dir_b => xb_dir, dout_b => xb_q);
 
   mem_g : entity work.ram_g
@@ -539,9 +555,9 @@ begin
           x_r <= s3(13 downto 0);                            -- x <- 1
 
         when E_CAB =>
-          k_ult <= y(17 downto 14);                          -- cabecera: k-1, D-1, m-1
-          u_dim <= y(13 downto 10);
-          m_ult <= y(9 downto 0);
+          k_ult <= y_int(17 downto 14);                      -- cabecera: k-1, D-1, m-1
+          u_dim <= y_int(13 downto 10);
+          m_ult <= y_int(9 downto 0);
           x_r   <= s3(13 downto 0);                          -- x <- 2
           seed <= '1';  primera <= '1';  cambio <= '0';  mov <= '0';
           hay  <= '0';  emit <= '0';     ronda <= (others => '0');

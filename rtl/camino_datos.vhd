@@ -29,6 +29,9 @@ use ieee.numeric_std.all;
 use work.kmed_pkg.all;
 
 entity camino_datos is
+  generic (
+    ROM_SINCRONA : std_logic := '1'      -- ver k_medoides.vhd
+  );
   port (
     clk          : in    std_logic;
     rst          : in    std_logic;
@@ -112,6 +115,7 @@ end entity camino_datos;
 
 architecture rtl of camino_datos is
 
+  signal rom_r, rom_int : t_rom := (others => '0');   -- palabra de la ROM
   constant CERO14 : std_logic_vector(13 downto 0) := (others => '0');
   constant CERO24 : std_logic_vector(23 downto 0) := (others => '0');
   constant UNO_T  : std_logic_vector(13 downto 0) := "00000000010000";   -- {t=1, r=0}
@@ -185,6 +189,15 @@ architecture rtl of camino_datos is
 
 begin
 
+  -- ROM: con ROM combinacional se registra la palabra para igualar la latencia
+  process (clk)
+  begin
+    if rising_edge(clk) then
+      rom_r <= rom_dato;
+    end if;
+  end process;
+  rom_int <= rom_dato when ROM_SINCRONA = '1' else rom_r;
+
   r <= cnt(3 downto 0);
   t_pos <= cnt(13 downto 4);
 
@@ -200,7 +213,7 @@ begin
 
   mem_x : entity work.ram_x
     port map (clk => clk, we_a => we_x, dir_a => xa_dir,
-              din_a => rom_dato(9 downto 0), dout_a => xa_q,
+              din_a => rom_int(9 downto 0), dout_a => xa_q,
               dir_b => xb_dir, dout_b => xb_q);
 
   g_dir_a <= t_pos when sel_gw = '0' else i_e2;
@@ -294,9 +307,9 @@ begin
 
       -- configuración desde la cabecera
       if cab_ld = '1' then
-        k_ult <= rom_dato(17 downto 14);
-        u_dim <= rom_dato(13 downto 10);
-        m_ult <= rom_dato(9 downto 0);
+        k_ult <= rom_int(17 downto 14);
+        u_dim <= rom_int(13 downto 10);
+        m_ult <= rom_int(9 downto 0);
       end if;
 
       -- dirección de la ROM

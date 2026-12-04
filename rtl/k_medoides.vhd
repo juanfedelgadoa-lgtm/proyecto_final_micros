@@ -15,6 +15,12 @@ use ieee.std_logic_1164.all;
 use work.kmed_pkg.all;
 
 entity k_medoides is
+  generic (
+    -- '1': la ROM entrega y un ciclo después de presentar x (ROM síncrona, como
+    --      rom_datos.vhd). '0': la ROM es combinacional (y cambia en el mismo
+    --      ciclo); el procesador registra y para trabajar con la misma latencia.
+    ROM_SINCRONA : std_logic := '1'
+  );
   port (
     clk       : in    std_logic;
     rst       : in    std_logic;
@@ -93,6 +99,7 @@ begin
       g_eq_j => g_eq_j, qd_eq_ant => qd_eq_ant, qd_eq_m => qd_eq_m);
 
   cd : entity work.camino_datos
+    generic map (ROM_SINCRONA => ROM_SINCRONA)
     port map (
       clk => clk, rst => rst,
       rom_dir => x, rom_dato => y,

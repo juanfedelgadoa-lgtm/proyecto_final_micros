@@ -22,6 +22,7 @@ entity tb_k_medoides is
     CASO       : string  := "tablero";
     CARPETA    : string  := "casos";
     REPETIR    : boolean := false;
+    ROM_SINC   : std_logic := '1';      -- '0': ROM combinacional
     MAX_CICLOS : natural := 60000000
   );
 end entity tb_k_medoides;
@@ -56,7 +57,8 @@ architecture tb of tb_k_medoides is
   signal inicio    : std_logic := '0';
   signal x         : t_dirrom;
   signal leer_rom  : std_logic;
-  signal y         : t_rom := (others => '0');
+  signal y_s       : t_rom := (others => '0');
+  signal y         : t_rom;
   signal dir_ram   : t_grp;
   signal hab_ram   : std_logic;
   signal pulso_ram : std_logic;
@@ -85,12 +87,14 @@ begin
   begin
     if rising_edge(clk) then
       if leer_rom = '1' then
-        y <= ROM(to_integer(unsigned(x)));
+        y_s <= ROM(to_integer(unsigned(x)));
       end if;
     end if;
   end process;
+  y <= y_s when ROM_SINC = '1' else ROM(to_integer(unsigned(x)));
 
   dut : entity work.k_medoides
+    generic map (ROM_SINCRONA => ROM_SINC)
     port map (clk => clk, rst => rst, inicio => inicio,
               x => x, leer_rom => leer_rom, y => y,
               dir_ram => dir_ram, hab_ram => hab_ram, pulso_ram => pulso_ram,

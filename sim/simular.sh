@@ -99,6 +99,20 @@ for caso in "${CASOS[@]}"; do
   fi
 done
 
+cp "$SIM/casos/resultados.txt" "$SIM/casos/resultados_$DISENO.txt"
+
+# 3b) La ROM del profesor puede ser combinacional: mismos casos con ROM_SINCRONA = '0'
+echo "== ROM combinacional (genérico ROM_SINCRONA = '0')"
+for caso in tablero extremos dispersos; do
+  if ! "$GHDL" -r "${OPC[@]}" tb_k_medoides -gCASO="$caso" -gCARPETA=casos "-gROM_SINC='0'" \
+        --assert-level=error --ieee-asserts=disable-at-0 > "$TRABAJO/$caso.comb.log" 2>&1; then
+    echo "FALLA  $caso con ROM combinacional (ver sim/trabajo/$caso.comb.log)"
+    fallas=$((fallas + 1))
+  else
+    grep -h "OK, T" "$TRABAJO/$caso.comb.log" | sed 's/.*report note): /ROM combinacional: /'
+  fi
+done
+
 # 4) Sistema completo: procesador + RAM + presentación + controlador de LCD
 echo "== Sistema completo (LCD)"
 if ! "$GHDL" -r "${OPC[@]}" tb_sistema --assert-level=error --ieee-asserts=disable-at-0 > "$TRABAJO/sistema.log" 2>&1; then
@@ -109,7 +123,6 @@ else
   grep -h "LCD" "$TRABAJO/sistema.log" | sed 's/.*report note): //'
 fi
 
-cp "$SIM/casos/resultados.txt" "$SIM/casos/resultados_$DISENO.txt"
 echo "== Resultados en sim/casos/resultados_$DISENO.txt"
 column -t "$SIM/casos/resultados_$DISENO.txt" 2>/dev/null || cat "$SIM/casos/resultados_$DISENO.txt"
 if [ "$fallas" -ne 0 ]; then
