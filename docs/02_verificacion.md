@@ -11,13 +11,16 @@
    * las D coordenadas de cada centro iguales a las del modelo y las sobrantes en 0;
    * k pulsos de escritura en las direcciones 0, 1, …, k−1 y en ese orden;
    * Hab_RAM en 0 y T congelado después de Final;
+   * T igual al número de ciclos con Hab_RAM = 1, contado por el banco de pruebas; el
+     conteo empieza en el ciclo en que sube Leer_ROM y termina con el último Pulso_RAM;
    * k−1 y D−1 bien decodificados de la cabecera;
    * en el caso `tablero`, una segunda ejecución sin reset con el mismo resultado y el mismo T.
 4. `sim/tb_sistema.vhd` simula la tarjeta completa (`top_de2_115`): ROM generada,
    procesador, RAM, presentación y controlador de la LCD. Un modelo del HD44780
    reconstruye la pantalla a partir de las escrituras del controlador y se compara
    con el texto esperado de cada pantalla.
-5. `sim/simular.sh` primero ejecuta `sim/revisar_reglas.py` (reglas de codificación,
+5. `sim/simular.sh` repite tres casos con ROM combinacional (`ROM_SINCRONA = '0'`) y
+   primero ejecuta `sim/revisar_reglas.py` (reglas de codificación,
    ver `04_reglas_vhdl.md`) y luego compila RTL y bancos de prueba como VHDL-93
    estricto (`ghdl -a --std=93`), el estándar que aceptan ISE/XST, ISim y Quartus.
 
