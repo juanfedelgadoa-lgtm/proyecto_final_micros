@@ -26,3 +26,4 @@ quartus/c5_pin_model_dump.txt
 # Python
 __pycache__/
 *.pyc
+sim/casos/resultados_*.txt

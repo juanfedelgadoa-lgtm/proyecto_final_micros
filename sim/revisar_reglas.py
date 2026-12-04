@@ -1,4 +1,4 @@
-"""Revisa que el VHDL sintetizable (rtl/) cumpla las reglas de codificación.
+"""Revisa que el VHDL sintetizable (rtl/ y alto_nivel/) cumpla las reglas de codificación.
 
 Reglas:
   1. No hay variables (ni compartidas).
@@ -18,7 +18,7 @@ import re
 import sys
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-RTL = os.path.join(RAIZ, "rtl")
+CARPETAS = [os.path.join(RAIZ, "rtl"), os.path.join(RAIZ, "alto_nivel")]
 
 PROHIBIDO = [
     (r"\bvariable\b", "variable"),
@@ -52,15 +52,16 @@ def sin_comentarios(texto):
 
 def main():
     fallas = []
-    archivos = sorted(f for f in os.listdir(RTL) if f.endswith(".vhd"))
+    archivos = sorted(os.path.relpath(os.path.join(c, f), RAIZ) for c in CARPETAS if os.path.isdir(c)
+                      for f in os.listdir(c) if f.endswith(".vhd"))
     permitidos = {"std_logic", "std_logic_vector"}
     # subtipos y arreglos de std_logic_vector declarados en cualquier archivo
     for f in archivos:
-        t = sin_comentarios(open(os.path.join(RTL, f), encoding="utf-8").read())
+        t = sin_comentarios(open(os.path.join(RAIZ, f), encoding="utf-8").read())
         for m in re.finditer(r"\bsubtype\s+(\w+)\s+is\s+std_logic_vector\b", t, re.I):
             permitidos.add(m.group(1).lower())
     for f in archivos:
-        t = sin_comentarios(open(os.path.join(RTL, f), encoding="utf-8").read())
+        t = sin_comentarios(open(os.path.join(RAIZ, f), encoding="utf-8").read())
         for m in re.finditer(r"\btype\s+(\w+)\s+is\s+array\s*\([^)]*\)\s*of\s+(\w+)", t, re.I):
             if m.group(2).lower() in permitidos:
                 permitidos.add(m.group(1).lower())
@@ -69,7 +70,7 @@ def main():
 
     conversiones = 0
     for f in archivos:
-        texto = sin_comentarios(open(os.path.join(RTL, f), encoding="utf-8").read())
+        texto = sin_comentarios(open(os.path.join(RAIZ, f), encoding="utf-8").read())
         conversiones += len(re.findall(r"\bto_integer\s*\(", texto))
         for n, linea in enumerate(texto.split("\n"), 1):
             l = linea.strip()
