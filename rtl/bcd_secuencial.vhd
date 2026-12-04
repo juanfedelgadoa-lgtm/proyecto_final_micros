@@ -22,7 +22,6 @@ end entity bcd_secuencial;
 
 architecture rtl of bcd_secuencial is
 
-  constant CERO32 : std_logic_vector(31 downto 0) := (others => '0');
   signal sr      : std_logic_vector(31 downto 0) := (others => '0');
   signal acum    : std_logic_vector(39 downto 0) := (others => '0');
   signal marca   : std_logic_vector(31 downto 0) := (others => '0');
@@ -49,7 +48,7 @@ begin
       listo_i <= '0';
       if rst = '1' then
         marca <= (others => '0');
-      elsif marca = CERO32 then
+      elsif marca = x"00000000" then
         if inicio = '1' then
           sr    <= bin;
           acum  <= (others => '0');

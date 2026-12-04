@@ -12,7 +12,6 @@
 -- =============================================================================
 library ieee;
 use ieee.std_logic_1164.all;
-use work.kmed_pkg.all;
 
 entity k_medoides is
   generic (
@@ -26,20 +25,20 @@ entity k_medoides is
     rst       : in    std_logic;
     inicio    : in    std_logic;
     -- ROM
-    x         : out   t_dirrom;
+    x         : out   std_logic_vector(13 downto 0);
     leer_rom  : out   std_logic;
-    y         : in    t_rom;
+    y         : in    std_logic_vector(17 downto 0);
     -- RAM de salida
-    dir_ram   : out   t_grp;
+    dir_ram   : out   std_logic_vector(3 downto 0);
     hab_ram   : out   std_logic;
     pulso_ram : out   std_logic;
-    datos_ram : inout t_centro;
+    datos_ram : inout std_logic_vector(99 downto 0);
     -- consulta y estado
-    sel_grupo : in    t_grp;
+    sel_grupo : in    std_logic_vector(3 downto 0);
     final     : out   std_logic;
-    t_ciclos  : out   t_tiempo;
-    k_menos1  : out   t_grp;
-    d_menos1  : out   t_dim
+    t_ciclos  : out   std_logic_vector(31 downto 0);
+    k_menos1  : out   std_logic_vector(3 downto 0);
+    d_menos1  : out   std_logic_vector(3 downto 0)
   );
 end entity k_medoides;
 

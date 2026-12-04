@@ -15,7 +15,6 @@ library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
 use std.textio.all;
-use work.kmed_pkg.all;
 
 entity tb_k_medoides is
   generic (
@@ -31,7 +30,7 @@ architecture tb of tb_k_medoides is
 
   constant PER : time := 20 ns;   -- 50 MHz
 
-  type t_mem_rom is array (0 to 16383) of t_rom;
+  type t_mem_rom is array (0 to 16383) of std_logic_vector(17 downto 0);
 
   impure function cargar_rom (nombre : string) return t_mem_rom is
     file f       : text open read_mode is nombre;
@@ -55,19 +54,19 @@ architecture tb of tb_k_medoides is
   signal fin_sim   : boolean := false;
   signal rst       : std_logic := '1';
   signal inicio    : std_logic := '0';
-  signal x         : t_dirrom;
+  signal x         : std_logic_vector(13 downto 0);
   signal leer_rom  : std_logic;
-  signal y_s       : t_rom := (others => '0');
-  signal y         : t_rom;
-  signal dir_ram   : t_grp;
+  signal y_s       : std_logic_vector(17 downto 0) := (others => '0');
+  signal y         : std_logic_vector(17 downto 0);
+  signal dir_ram   : std_logic_vector(3 downto 0);
   signal hab_ram   : std_logic;
   signal pulso_ram : std_logic;
-  signal datos_ram : t_centro;
-  signal sel_grupo : t_grp := (others => '0');
+  signal datos_ram : std_logic_vector(99 downto 0);
+  signal sel_grupo : std_logic_vector(3 downto 0) := (others => '0');
   signal final     : std_logic;
-  signal t_ciclos  : t_tiempo;
-  signal k_menos1  : t_grp;
-  signal d_menos1  : t_dim;
+  signal t_ciclos  : std_logic_vector(31 downto 0);
+  signal k_menos1  : std_logic_vector(3 downto 0);
+  signal d_menos1  : std_logic_vector(3 downto 0);
 
   signal pulsos     : natural := 0;
   signal dir_mala   : boolean := false;
@@ -152,8 +151,8 @@ begin
     variable v       : integer;
     variable errores : natural := 0;
     variable ciclos  : natural;
-    variable t1      : t_tiempo;
-    variable coord   : t_coord;
+    variable t1      : std_logic_vector(31 downto 0);
+    variable coord   : std_logic_vector(9 downto 0);
     variable pasadas : natural;
 
     procedure esperar_ciclos (n : natural) is

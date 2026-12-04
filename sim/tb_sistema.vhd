@@ -12,7 +12,6 @@
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
-use work.kmed_pkg.all;
 
 entity tb_sistema is
 end entity tb_sistema;
@@ -39,7 +38,7 @@ architecture tb of tb_sistema is
   -- presentación con datos armados
   signal p_idx    : std_logic_vector(4 downto 0) := (others => '0');
   signal p_codigo : std_logic_vector(7 downto 0);
-  signal p_centro : t_centro;
+  signal p_centro : std_logic_vector(99 downto 0);
   signal p_pagina : std_logic_vector(2 downto 0) := "000";
 
   function c2 (v : integer) return std_logic_vector is
@@ -99,7 +98,7 @@ begin
   p_centro <= "00000000000000000000" & c2(100) & c2(-99) & c2(511) & c2(42) &
               c2(-512) & c2(0) & c2(-7) & c2(5);
   pres_prueba : entity work.presentacion
-    port map (clk => clk, rst => '0', final => '1', procesando => '0', modo_t => '0',
+    port map (clk => clk, rst => '0',
               sel_grupo => "0010", pagina => p_pagina, k_menos1 => "0100",
               d_menos1 => "0111", t_ciclos => (others => '0'), centro => p_centro,
               idx => p_idx, codigo => p_codigo);
@@ -172,19 +171,19 @@ begin
     variable resto : natural;
 
   begin
-    -- formato de números con la instancia de prueba (requiere 4 conversiones)
-    comprobar_prueba("000", "C02  x0 =   +5  ", "C02  x1 =   -7  ");
-    comprobar_prueba("001", "C02  x2 =   +0  ", "C02  x3 = -512  ");
-    comprobar_prueba("010", "C02  x4 =  +42  ", "C02  x5 = +511  ");
-    comprobar_prueba("011", "C02  x6 =  -99  ", "C02  x7 = +100  ");
-    comprobar_prueba("100", "C02             ", "C02             ");
+    -- formato de números con la instancia de prueba (centro armado a mano, D = 8)
+    comprobar_prueba("000", "C02 x0 +005 -007", "T=0000000000    ");
+    comprobar_prueba("001", "C02 x2 +000 -512", "T=0000000000    ");
+    comprobar_prueba("010", "C02 x4 +042 +511", "T=0000000000    ");
+    comprobar_prueba("011", "C02 x6 -099 +100", "T=0000000000    ");
+    comprobar_prueba("100", "C02             ", "T=0000000000    ");
 
     -- sistema completo
     KEY <= "1110";
     ciclos(10);
     KEY <= "1111";                                    -- suelta el reset
     refrescar;
-    comprobar("K-medoides FPGA ", "KEY1 = Inicio   ");
+    comprobar("C00 x0 +000     ", "T=0000000000    ");    -- antes de Inicio: RAM en 0, T = 0
 
     KEY <= "1101";                                    -- pulsa KEY[1]
     ciclos(10);
@@ -195,37 +194,32 @@ begin
     t_val := hex_de(HEX0) + 16 * (hex_de(HEX1) + 16 * (hex_de(HEX2) + 16 * (hex_de(HEX3) +
              16 * (hex_de(HEX4) + 16 * (hex_de(HEX5) + 16 * (hex_de(HEX6) + 16 * hex_de(HEX7)))))));
     report "Final activo con T = " & integer'image(t_val);
+    t_txt := "T=0000000000    ";
+    resto := t_val;
+    for i in 12 downto 3 loop
+      t_txt(i) := character'val(48 + resto mod 10);
+      resto := resto / 10;
+    end loop;
 
     SW <= (others => '0');                            -- grupo 0, página 0
     refrescar;
-    comprobar("C00  x0 = -399  ", "C00  x1 = -398  ");
+    comprobar("C00 x0 -399 -398", t_txt);
 
     SW <= "00" & x"0013";                             -- grupo 3, página 1
     refrescar;
-    comprobar("C03  x2 = +353  ", "C03  x3 = +354  ");
+    comprobar("C03 x2 +353 +354", t_txt);
 
     SW <= "00" & x"0032";                             -- grupo 2, página 3
     refrescar;
-    comprobar("C02  x6 = +100  ", "C02  x7 = +101  ");
+    comprobar("C02 x6 +100 +101", t_txt);
 
     SW <= "00" & x"0041";                             -- grupo 1, página 4 (no hay x8, x9)
     refrescar;
-    comprobar("C01             ", "C01             ");
+    comprobar("C01             ", t_txt);
 
-    SW <= "00" & x"0009";                             -- grupo inexistente
+    SW <= "00" & x"0009";                             -- grupo inexistente (k = 4)
     refrescar;
-    comprobar("Grupo 09 no     ", "existe, k = 04  ");
-
-    SW <= "10" & x"0000";                             -- tiempo
-    refrescar;
-    t_txt := (others => ' ');
-    resto := t_val;
-    for i in 16 downto 7 loop
-      t_txt(i) := character'val(48 + resto mod 10);
-      resto := resto / 10;
-      exit when resto = 0;
-    end loop;
-    comprobar("T (ciclos):     ", t_txt);
+    comprobar("C09             ", t_txt);
 
     if errores = 0 then
       report "LCD: todas las pantallas coinciden";

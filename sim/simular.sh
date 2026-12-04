@@ -21,7 +21,7 @@ SIM="$RAIZ/sim"
 GHDL="${GHDL:-ghdl}"
 DISENO="${DISENO:-rtl}"
 TRABAJO="$SIM/trabajo"
-OPC=(--std=93 --workdir="$TRABAJO")
+OPC=(--std=93 -fsynopsys -fexplicit --workdir="$TRABAJO")   # std_logic_unsigned, como en ISE
 
 case "$DISENO" in
   rtl)
@@ -43,9 +43,9 @@ esac
 echo "== Diseño: $DISENO"
 
 RTL=(
-  "$RAIZ/rtl/kmed_pkg.vhd"
   "$RAIZ/rtl/ram_x.vhd"
   "$RAIZ/rtl/ram_g.vhd"
+  "$RAIZ/rtl/banco_c.vhd"
   "$RAIZ/rtl/ram_salida.vhd"
   "${PROCESADOR[@]}"
   "$RAIZ/rtl/ajuste_bcd.vhd"

@@ -40,8 +40,7 @@
 -- =============================================================================
 library ieee;
 use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.kmed_pkg.all;
+use ieee.std_logic_unsigned.all;     -- + y - sobre std_logic_vector
 
 entity k_medoides is
   generic (
@@ -55,121 +54,104 @@ entity k_medoides is
     rst       : in    std_logic;
     inicio    : in    std_logic;
     -- ROM
-    x         : out   t_dirrom;
+    x         : out   std_logic_vector(13 downto 0);
     leer_rom  : out   std_logic;
-    y         : in    t_rom;
+    y         : in    std_logic_vector(17 downto 0);
     -- RAM de salida
-    dir_ram   : out   t_grp;
+    dir_ram   : out   std_logic_vector(3 downto 0);
     hab_ram   : out   std_logic;
     pulso_ram : out   std_logic;
-    datos_ram : inout t_centro;
+    datos_ram : inout std_logic_vector(99 downto 0);
     -- consulta y estado
-    sel_grupo : in    t_grp;
+    sel_grupo : in    std_logic_vector(3 downto 0);
     final     : out   std_logic;
-    t_ciclos  : out   t_tiempo;
-    k_menos1  : out   t_grp;
-    d_menos1  : out   t_dim
+    t_ciclos  : out   std_logic_vector(31 downto 0);
+    k_menos1  : out   std_logic_vector(3 downto 0);
+    d_menos1  : out   std_logic_vector(3 downto 0)
   );
 end entity k_medoides;
 
 architecture comportamental of k_medoides is
 
   -- ------------------------------------------------------------ estados
-  constant E_REPOSO : std_logic_vector(3 downto 0) := "0000";
-  constant E_CAB0   : std_logic_vector(3 downto 0) := "0001";
-  constant E_CAB    : std_logic_vector(3 downto 0) := "0010";
-  constant E_CARGA  : std_logic_vector(3 downto 0) := "0011";
-  constant E_CER    : std_logic_vector(3 downto 0) := "0100";
-  constant E_B_ANT  : std_logic_vector(3 downto 0) := "0101";
-  constant E_B_ANT2 : std_logic_vector(3 downto 0) := "0110";
-  constant E_B_SCAN : std_logic_vector(3 downto 0) := "0111";
-  constant E_B_FIN  : std_logic_vector(3 downto 0) := "1000";
-  constant E_P_PAR  : std_logic_vector(3 downto 0) := "1001";
-  constant E_P_CMP  : std_logic_vector(3 downto 0) := "1010";
-  constant E_P_ULT  : std_logic_vector(3 downto 0) := "1011";
-  constant E_S_LEE0 : std_logic_vector(3 downto 0) := "1100";
-  constant E_S_LEE  : std_logic_vector(3 downto 0) := "1101";
-  constant E_S_ESC  : std_logic_vector(3 downto 0) := "1110";
-  constant E_FIN    : std_logic_vector(3 downto 0) := "1111";
-  signal estado, sig : std_logic_vector(3 downto 0) := E_REPOSO;
 
-  constant CERO10 : t_idx  := (others => '0');
-  constant CERO14 : t_dirx := (others => '0');
-  constant CERO24 : t_suma := (others => '0');
-  constant UNO_T  : t_dirx := "00000000010000";     -- {t = 1, r = 0}
-  constant UNO_R  : t_dirx := "00000000000001";     -- {t = 0, r = 1}
+  -- Registro de estado de 4 bits. Códigos:
+  --   0000 REPOSO    0001 CAB0      0010 CAB       0011 CARGA
+  --   0100 CER       0101 B_ANT     0110 B_ANT2    0111 B_SCAN
+  --   1000 B_FIN     1001 P_PAR     1010 P_CMP     1011 P_ULT
+  --   1100 S_LEE0    1101 S_LEE     1110 S_ESC     1111 FIN
+  signal estado, sig : std_logic_vector(3 downto 0) := "0000";  -- REPOSO
 
   -- ------------------------------------------------------------ registros
   -- configuración y tiempo
-  signal t_cnt  : t_tiempo := (others => '0');
-  signal k_ult  : t_grp := (others => '0');          -- k - 1
-  signal u_dim  : t_dim := (others => '0');          -- D - 1
-  signal m_ult  : t_idx := (others => '0');          -- m - 1
-  signal x_r    : t_dirrom := (others => '0');       -- dirección de la ROM
+  signal t_cnt  : std_logic_vector(31 downto 0) := (others => '0');
+  signal k_ult  : std_logic_vector(3 downto 0) := (others => '0');          -- k - 1
+  signal u_dim  : std_logic_vector(3 downto 0) := (others => '0');          -- D - 1
+  signal m_ult  : std_logic_vector(9 downto 0) := (others => '0');          -- m - 1
+  signal x_r    : std_logic_vector(13 downto 0) := (others => '0');       -- dirección de la ROM
   -- recorridos
-  signal cnt    : t_dirx := (others => '0');         -- {t, r}
-  signal i_iss  : t_idx := (others => '0');          -- punto que se emite
-  signal i_e2   : t_idx := (others => '0');          -- punto que termina en E2
+  signal cnt    : std_logic_vector(13 downto 0) := (others => '0');         -- {t, r}
+  signal i_iss  : std_logic_vector(9 downto 0) := (others => '0');          -- punto que se emite
+  signal i_e2   : std_logic_vector(9 downto 0) := (others => '0');          -- punto que termina en E2
   signal sp_iss : std_logic := '0';                  -- paridad del punto emitido
   signal emit   : std_logic := '0';                  -- hay elementos por emitir
-  signal j      : t_grp := (others => '0');          -- grupo en curso
-  signal ronda  : t_ronda := (others => '0');
-  signal C      : t_banco_c := (others => (others => '0'));
+  signal j      : std_logic_vector(3 downto 0) := (others => '0');          -- grupo en curso
+  signal ronda  : std_logic_vector(7 downto 0) := (others => '0');
   signal primera, cambio, mov, seed : std_logic := '0';
   -- búsqueda del mínimo
   signal hay    : std_logic := '0';                  -- ya hay un mejor completo
-  signal acc    : t_suma := (others => '0');         -- suma de E2 / costo de la fila
-  signal best   : t_suma := (others => '0');         -- mejor distancia o costo
-  signal win    : t_idx := (others => '0');          -- ganador (grupo o punto)
-  signal colacc : t_suma := (others => '0');         -- costo de la columna b
+  signal acc    : std_logic_vector(23 downto 0) := (others => '0');         -- suma de E2 / costo de la fila
+  signal best   : std_logic_vector(23 downto 0) := (others => '0');         -- mejor distancia o costo
+  signal win    : std_logic_vector(9 downto 0) := (others => '0');          -- ganador (grupo o punto)
+  signal colacc : std_logic_vector(23 downto 0) := (others => '0');         -- costo de la columna b
   -- tubería: marcas de E1 y E2
   signal v1, f1, l1, lu1, sp1 : std_logic := '0';
   signal v2, f2, l2, lu2, sp2 : std_logic := '0';
-  signal un1, un2 : t_idx := (others => '0');
-  signal mag    : t_coord := (others => '0');        -- |a - b| sin el +1 del signo
+  signal un1, un2 : std_logic_vector(9 downto 0) := (others => '0');
+  signal mag    : std_logic_vector(9 downto 0) := (others => '0');        -- |a - b| sin el +1 del signo
   signal sg     : std_logic := '0';                  -- signo de a - b
   signal w1, w2 : std_logic_vector(33 downto 0) := (others => '0');  -- palabra L[b]
   -- lista del grupo
-  signal q, qd, npos, lastl, primero : t_idx := (others => '0');
+  signal q, qd, npos, lastl, primero : std_logic_vector(9 downto 0) := (others => '0');
   signal hay_m, dos_m, tres_m : std_logic := '0';
   -- pares
-  signal p, p_next, nxt : t_idx := (others => '0');
-  signal cost_next : t_suma := (others => '0');
+  signal p, p_next, nxt : std_logic_vector(9 downto 0) := (others => '0');
+  signal cost_next : std_logic_vector(23 downto 0) := (others => '0');
   -- salida
-  signal word   : t_centro := (others => '0');
-  signal rod    : t_dim := (others => '0');
+  signal word   : std_logic_vector(99 downto 0) := (others => '0');
+  signal rod    : std_logic_vector(3 downto 0) := (others => '0');
 
   -- ------------------------------------------------------------ combinacional
-  signal r, h   : t_dim;
-  signal t      : t_idx;
-  signal c_h, c_j : t_idx;
-  signal j_sel  : t_grp;
+  signal r, h   : std_logic_vector(3 downto 0);
+  signal t      : std_logic_vector(9 downto 0);
+  signal c_h, c_j : std_logic_vector(9 downto 0);
+  signal j_sel  : std_logic_vector(3 downto 0);
   signal c_we   : std_logic;
-  signal c_dir  : t_grp;
-  signal c_din  : t_idx;
-  signal xa_dir, xb_dir : t_dirx;
-  signal xa_q, xb_q     : t_coord;
+  signal c_dir  : std_logic_vector(3 downto 0);
+  signal c_din  : std_logic_vector(9 downto 0);
+  signal xa_dir, xb_dir : std_logic_vector(13 downto 0);
+  signal xa_q, xb_q     : std_logic_vector(9 downto 0);
   signal we_x   : std_logic;
-  signal g_dir_a, g_dir_b : t_idx;
-  signal g_din, g_qa, g_q : t_grp;
+  signal g_dir_a, g_dir_b : std_logic_vector(9 downto 0);
+  signal g_din, g_qa, g_q : std_logic_vector(3 downto 0);
   signal g_we   : std_logic;
-  signal l_dir_a, l_dir_b : t_idx;
+  signal l_dir_a, l_dir_b : std_logic_vector(9 downto 0);
   signal l_din, l_qa, l_qb : std_logic_vector(33 downto 0);
   signal l_we   : std_logic;
   -- unidades funcionales
-  signal t_mas  : t_tiempo;                                   -- U1
-  signal dif    : t_dif;                                      -- U2
-  signal u3_a, u3_b : t_suma; signal u3_cin : std_logic;      -- U3
+  signal t_mas  : std_logic_vector(31 downto 0);                                   -- U1
+  signal dif    : std_logic_vector(10 downto 0);                                      -- U2
+  signal u3_a, u3_b : std_logic_vector(23 downto 0); signal u3_cin : std_logic;      -- U3
   signal u3_ext : std_logic_vector(24 downto 0);
-  signal s3     : t_suma;
-  signal u4_a, u4_b : t_suma; signal u4_cin : std_logic;      -- U4
+  signal s3     : std_logic_vector(23 downto 0);
+  signal u4_a, u4_b : std_logic_vector(23 downto 0); signal u4_cin : std_logic;      -- U4
   signal u4_ext : std_logic_vector(25 downto 0);
-  signal s4     : t_suma;
+  signal s4     : std_logic_vector(23 downto 0);
   signal c4     : std_logic;                                  -- acarreo: A >= B en A + ~B + 1
-  signal u5_a, u5_b : t_dirx;                                 -- U5
+  signal u5_a, u5_b : std_logic_vector(13 downto 0);                                 -- U5
   signal u5_ext : std_logic_vector(14 downto 0);
-  signal s5     : t_dirx;
-  signal cnt_sig : t_dirx;
+  signal s5     : std_logic_vector(13 downto 0);
+  signal cnt_sig : std_logic_vector(13 downto 0);
   -- condiciones
   signal r_es_u, r_es_0, t_es_k, t_es_m, t_es_lastl : std_logic;
   signal i_es_m, ie2_es_m, j_es_k, ronda_ult : std_logic;
@@ -177,19 +159,19 @@ architecture comportamental of k_medoides is
   signal corte, completo, cero, sdone : std_logic;
   signal kill1, kill_iss : std_logic;
   signal un1_eq_un2, uni_eq_un2 : std_logic;
-  signal gan_now : t_idx;
+  signal gan_now : std_logic_vector(9 downto 0);
   signal dif_g, hay_cambio, fin_pasada : std_logic;
   signal ce_kfin, ce_kcorte, ce_avanza_r, ce_avanza_h, ce_fin_punto : std_logic;
   signal ce_sig_punto, ce_para : std_logic;
   signal iss_v, f_iss, l_iss, lu_iss : std_logic;
-  signal un_iss : t_idx;
+  signal un_iss : std_logic_vector(9 downto 0);
   signal g_es_j, qd_es_ant, qd_es_m, esc_lista : std_logic;
   signal espia, fin_fila, menor_c, acc_cero, fg_cmp, nxt_es_ult, menor_u : std_logic;
   signal fg, fg_tiene, dif_res, fg_otro, fg_sale : std_logic;
-  signal fg_res : t_idx;
-  signal word_ins : t_centro;
+  signal fg_res : std_logic_vector(9 downto 0);
+  signal word_ins : std_logic_vector(99 downto 0);
   signal hab_i, contar : std_logic;
-  signal y_r, y_int : t_rom := (others => '0');   -- palabra de la ROM
+  signal y_r, y_int : std_logic_vector(17 downto 0) := (others => '0');   -- palabra de la ROM
 
 begin
 
@@ -220,49 +202,50 @@ begin
   h <= cnt(7 downto 4);
   -- banco C: dos lecturas (C[h] y C[j]) y una escritura
   -- (en S_ESC, C[j] apunta al centro siguiente, j + 1, que se empieza a leer)
-  j_sel <= s5(3 downto 0) when estado = E_S_ESC else j;
-  c_h   <= C(to_integer(unsigned(h)));
-  c_j   <= C(to_integer(unsigned(j_sel)));
-  c_we  <= '1' when (estado = E_CARGA and seed = '1') or (fg = '1' and fg_tiene = '1') else '0';
-  c_dir <= h when estado = E_CARGA else j;
-  c_din <= t when estado = E_CARGA else fg_res;
+  j_sel <= s5(3 downto 0) when estado = "1110" else j;  -- S_ESC
+  banco : entity work.banco_c
+    port map (clk => clk, we => c_we, dir_w => c_dir, din => c_din,
+              dir_1 => h, q_1 => c_h, dir_2 => j_sel, q_2 => c_j);
+  c_we  <= '1' when (estado = "0011" and seed = '1') or (fg = '1' and fg_tiene = '1') else '0';  -- CARGA
+  c_dir <= h when estado = "0011" else j;  -- CARGA
+  c_din <= t when estado = "0011" else fg_res;  -- CARGA
 
   -- X: carga, punto i y centro C[h] (Cercano), candidato p y compañero L[b]
   -- (pares), centro que se escribe (salida)
-  we_x   <= '1' when estado = E_CARGA else '0';
-  xa_dir <= cnt          when estado = E_CARGA else
-            i_iss & r    when estado = E_CER else
-            p & r        when estado = E_P_PAR else
-            c_j & "0000" when estado = E_S_ESC else
+  we_x   <= '1' when estado = "0011" else '0';  -- CARGA
+  xa_dir <= cnt          when estado = "0011" else  -- CARGA
+            i_iss & r    when estado = "0100" else  -- CER
+            p & r        when estado = "1001" else  -- P_PAR
+            c_j & "0000" when estado = "1110" else  -- S_ESC
             c_j & r;
-  xb_dir <= l_qb(33 downto 24) & r when estado = E_P_PAR else c_h & r;
+  xb_dir <= l_qb(33 downto 24) & r when estado = "1001" else c_h & r;  -- P_PAR
 
   -- G: semillas en la carga, etiqueta nueva en Cercano; lectura de la etiqueta
   -- previa (Cercano), de G[C[j]] y del barrido (lista)
-  g_we    <= '1' when (estado = E_CARGA and seed = '1') or (en_cer = '1' and sdone = '1') else '0';
-  g_dir_a <= t when estado = E_CARGA else i_e2;
-  g_din   <= h when estado = E_CARGA else gan_now(3 downto 0);
-  g_dir_b <= i_e2 when estado = E_CER else
-             c_j  when estado = E_B_ANT else
+  g_we    <= '1' when (estado = "0011" and seed = '1') or (en_cer = '1' and sdone = '1') else '0';  -- CARGA
+  g_dir_a <= t when estado = "0011" else i_e2;  -- CARGA
+  g_din   <= h when estado = "0011" else gan_now(3 downto 0);  -- CARGA
+  g_dir_b <= i_e2 when estado = "0100" else  -- CER
+             c_j  when estado = "0101" else  -- B_ANT
              q;
 
   -- L: escritura de la lista {índice, costo 0} y de los costos de columna
   l_we    <= esc_lista or (en_par and v2 and l2);
-  l_dir_a <= un2 when estado = E_P_PAR else npos;
-  l_din   <= w2(33 downto 24) & s4 when estado = E_P_PAR else
-             c_j & CERO24          when estado = E_B_ANT2 else
-             qd & CERO24;
+  l_dir_a <= un2 when estado = "1001" else npos;  -- P_PAR
+  l_din   <= w2(33 downto 24) & s4 when estado = "1001" else  -- P_PAR
+             c_j & "000000000000000000000000"          when estado = "0110" else  -- B_ANT2
+             qd & "000000000000000000000000";
   l_dir_b <= cnt_sig(13 downto 4);               -- lectura anticipada de L[t]
 
   -- =================================================================== 2. unidades funcionales
-  t_mas  <= std_logic_vector(unsigned(t_cnt) + "1");                          -- U1
-  dif    <= std_logic_vector(signed(xa_q(9) & xa_q) - signed(xb_q(9) & xb_q)); -- U2
-  u3_ext <= std_logic_vector(unsigned(u3_a & '1') + unsigned(u3_b & u3_cin));  -- U3
+  t_mas  <= t_cnt + 1;                                                         -- U1
+  dif    <= (xa_q(9) & xa_q) - (xb_q(9) & xb_q);                               -- U2 (11 bits)
+  u3_ext <= (u3_a & '1') + (u3_b & u3_cin);                                    -- U3
   s3     <= u3_ext(24 downto 1);
-  u4_ext <= std_logic_vector(unsigned('0' & u4_a & '1') + unsigned('0' & u4_b & u4_cin)); -- U4
+  u4_ext <= ('0' & u4_a & '1') + ('0' & u4_b & u4_cin);                        -- U4
   s4     <= u4_ext(24 downto 1);
   c4     <= u4_ext(25);
-  u5_ext <= std_logic_vector(unsigned(u5_a & '1') + unsigned(u5_b & '1'));     -- U5
+  u5_ext <= (u5_a & '1') + (u5_b & '1');                                       -- U5
   s5     <= u5_ext(14 downto 1);
 
   -- =================================================================== 3. condiciones
@@ -274,16 +257,16 @@ begin
   i_es_m     <= '1' when i_iss = m_ult else '0';
   ie2_es_m   <= '1' when i_e2 = m_ult else '0';
   j_es_k     <= '1' when j = k_ult else '0';
-  ronda_ult  <= '1' when ronda = RONDA_ULTIMA else '0';
-  en_cer     <= '1' when estado = E_CER else '0';
-  en_par     <= '1' when estado = E_P_PAR else '0';
+  ronda_ult  <= '1' when ronda = "11111110" else '0';     -- ronda 255
+  en_cer     <= '1' when estado = "0100" else '0';  -- CER
+  en_par     <= '1' when estado = "1001" else '0';  -- P_PAR
 
   -- Cercano: decisiones de E2 (U4 calcula s3 + ~mejor + 1; acarreo = s3 >= mejor)
   un1_eq_un2 <= '1' when un1 = un2 else '0';
   uni_eq_un2 <= '1' when un_iss = un2 else '0';
   corte    <= en_cer and v2 and hay and c4;
   completo <= en_cer and v2 and l2 and not corte;              -- mejora estricta
-  cero     <= completo when s3 = CERO24 else '0';
+  cero     <= completo when s3 = "000000000000000000000000" else '0';
   sdone    <= (en_cer and v2 and (corte or l2) and lu2) or cero;
   kill1    <= en_cer and v2 and (sp1 xnor sp2) and
               (sdone or (corte and un1_eq_un2));
@@ -304,36 +287,36 @@ begin
   ce_para      <= (ce_kfin or ce_fin_punto) and i_es_m;
 
   -- marcas del elemento que se emite
-  iss_v  <= (emit and not kill_iss) when estado = E_CER else
-            emit                    when estado = E_P_PAR else '0';
+  iss_v  <= (emit and not kill_iss) when estado = "0100" else  -- CER
+            emit                    when estado = "1001" else '0';  -- P_PAR
   f_iss  <= r_es_0;
   l_iss  <= r_es_u;
-  lu_iss <= (r_es_u and t_es_lastl) when estado = E_P_PAR else t_es_k;
+  lu_iss <= (r_es_u and t_es_lastl) when estado = "1001" else t_es_k;  -- P_PAR
   un_iss <= t;
 
   -- lista del grupo
   g_es_j    <= '1' when g_q = j else '0';
   qd_es_ant <= '1' when qd = c_j else '0';
   qd_es_m   <= '1' when qd = m_ult else '0';
-  esc_lista <= '1' when (estado = E_B_ANT2 and g_es_j = '1') or
-                        (estado = E_B_SCAN and g_es_j = '1' and qd_es_ant = '0') else '0';
+  esc_lista <= '1' when (estado = "0110" and g_es_j = '1') or  -- B_ANT2
+                        (estado = "0111" and g_es_j = '1' and qd_es_ant = '0') else '0';  -- B_SCAN
 
   -- pares
   espia      <= '1' when en_par = '1' and v2 = '1' and l2 = '1' and un2 = nxt else '0';
   fin_fila   <= en_par and v2 and lu2;
   menor_c    <= not hay or not c4;                    -- P_CMP: U4 = acc + ~mejor + 1
-  acc_cero   <= '1' when acc = CERO24 else '0';
+  acc_cero   <= '1' when acc = "000000000000000000000000" else '0';
   fg_cmp     <= menor_c and acc_cero;                 -- costo 0: nadie lo mejora
   nxt_es_ult <= '1' when nxt = lastl else '0';
   menor_u    <= not c4;                               -- P_ULT: U4 = costo + ~mejor + 1
 
   -- fin de grupo (B_FIN con 0, 1 o 2 miembros; P_CMP con costo 0; P_ULT)
-  fg <= '1' when (estado = E_B_FIN and tres_m = '0') or
-                 (estado = E_P_CMP and fg_cmp = '1') or
-                 estado = E_P_ULT else '0';
-  fg_tiene <= hay_m when estado = E_B_FIN else '1';
-  fg_res   <= primero when estado = E_B_FIN else
-              p       when estado = E_P_CMP else
+  fg <= '1' when (estado = "1000" and tres_m = '0') or  -- B_FIN
+                 (estado = "1010" and fg_cmp = '1') or  -- P_CMP
+                 estado = "1011" else '0';  -- P_ULT
+  fg_tiene <= hay_m when estado = "1000" else '1';  -- B_FIN
+  fg_res   <= primero when estado = "1000" else  -- B_FIN
+              p       when estado = "1010" else  -- P_CMP
               p_next  when menor_u = '1' else
               win;
   dif_res  <= '1' when fg_tiene = '1' and fg_res /= c_j else '0';
@@ -359,19 +342,19 @@ begin
                       colacc, emit, t_es_lastl, fg_cmp, nxt_es_ult, nxt, cost_next, s5)
   begin
     -- por omisión: U3 = x + 1, U4 = s3 + ~mejor + 1, U5 = cnt + 1, cnt se conserva
-    u3_a <= "0000000000" & x_r;  u3_b <= CERO24;  u3_cin <= '1';
+    u3_a <= "0000000000" & x_r;  u3_b <= "000000000000000000000000";  u3_cin <= '1';
     u4_a <= s3;  u4_b <= not best;  u4_cin <= '1';
-    u5_a <= cnt; u5_b <= CERO14;
+    u5_a <= cnt; u5_b <= "00000000000000";
     cnt_sig <= cnt;
 
     case estado is
-      when E_CAB =>
-        cnt_sig <= CERO14;                                   -- {i, r} = {0, 0}
+      when "0010" => -- CAB
+        cnt_sig <= "00000000000000";                                   -- {i, r} = {0, 0}
 
-      when E_CARGA =>
+      when "0011" => -- CARGA
         if r_es_u = '1' and t_es_m = '1' then
           u5_a <= "0000000000" & k_ult;                      -- i <- k
-          cnt_sig <= CERO14;
+          cnt_sig <= "00000000000000";
         else
           if r_es_u = '1' then
             u5_b <= "0000000000" & not r;                    -- {i, r} <- {i+1, 0}
@@ -379,16 +362,16 @@ begin
           cnt_sig <= s5;                                     -- r <- r+1
         end if;
 
-      when E_CER =>
+      when "0100" => -- CER
         if f2 = '1' then                                     -- acc <- (0 | acc) + |a-b|
-          u3_a <= CERO24;
+          u3_a <= "000000000000000000000000";
         else
           u3_a <= acc;
         end if;
         u3_b <= "00000000000000" & mag;  u3_cin <= sg;
         if ce_sig_punto = '1' then
           u5_a <= "0000" & i_iss;                            -- i <- i+1
-          cnt_sig <= CERO14;
+          cnt_sig <= "00000000000000";
         elsif ce_kcorte = '1' or ce_avanza_h = '1' then
           u5_b <= "0000000000" & not r;                      -- {h, r} <- {h+1, 0}
           cnt_sig <= s5;
@@ -396,14 +379,14 @@ begin
           cnt_sig <= s5;                                     -- r <- r+1
         end if;
         if fin_pasada = '1' and hay_cambio = '0' then
-          cnt_sig <= CERO14;
+          cnt_sig <= "00000000000000";
         end if;
 
-      when E_B_ANT2 | E_B_SCAN =>
+      when "0110" | "0111" => -- B_ANT2 | B_SCAN
         u3_a <= "00000000000000" & npos;                     -- npos <- npos+1
         u5_a <= "0000" & q;                                  -- q <- q+1
 
-      when E_P_PAR =>
+      when "1001" => -- P_PAR
         u3_a <= acc;                                         -- costo de la fila
         u3_b <= "00000000000000" & mag;  u3_cin <= sg;
         if f2 = '1' then                                     -- costo de la columna b
@@ -419,27 +402,27 @@ begin
           cnt_sig <= s5;
         end if;
 
-      when E_P_CMP =>
+      when "1010" => -- P_CMP
         u4_a <= acc;                                         -- acc >= mejor ?
         if fg_cmp = '0' and nxt_es_ult = '0' then
           u5_a <= nxt & "1111";                              -- {b, r} <- {nxt+1, 0}
           cnt_sig <= s5;
         end if;
 
-      when E_P_ULT =>
+      when "1011" => -- P_ULT
         u4_a <= cost_next;                                   -- costo del último >= mejor ?
 
-      when E_S_LEE0 =>
+      when "1100" => -- S_LEE0
         cnt_sig <= s5;                                       -- r <- r+1
 
-      when E_S_LEE =>
+      when "1101" => -- S_LEE
         if r_es_u = '0' then
           cnt_sig <= s5;
         end if;
 
-      when E_S_ESC =>
+      when "1110" => -- S_ESC
         u5_a <= "0000000000" & j;                            -- j <- j+1
-        cnt_sig <= UNO_R;
+        cnt_sig <= "00000000000001";
 
       when others =>
         null;
@@ -451,13 +434,13 @@ begin
         u5_a <= "0000000000" & j;
       else
         u5_a <= "000000" & ronda;
-        cnt_sig <= CERO14;
+        cnt_sig <= "00000000000000";
       end if;
     end if;
 
     -- inicio de la primera fila de pares
-    if estado = E_B_FIN and tres_m = '1' then
-      cnt_sig <= UNO_T;                                      -- {b, r} <- {1, 0}
+    if estado = "1000" and tres_m = '1' then  -- B_FIN
+      cnt_sig <= "00000000010000";                                      -- {b, r} <- {1, 0}
     end if;
   end process;
 
@@ -466,7 +449,7 @@ begin
   begin
     if rising_edge(clk) then
       if rst = '1' then
-        estado <= E_REPOSO;
+        estado <= "0000";  -- REPOSO
       else
         estado <= sig;
       end if;
@@ -478,46 +461,46 @@ begin
   begin
     sig <= estado;
     case estado is
-      when E_REPOSO => if inicio = '1' then sig <= E_CAB0; end if;
-      when E_CAB0   => sig <= E_CAB;
-      when E_CAB    => sig <= E_CARGA;
-      when E_CARGA  => if r_es_u = '1' and t_es_m = '1' then sig <= E_CER; end if;
-      when E_CER    =>
+      when "0000" => if inicio = '1' then sig <= "0001"; end if;  -- REPOSO
+      when "0001" => sig <= "0010";  -- CAB0
+      when "0010" => sig <= "0011";  -- CAB
+      when "0011" => if r_es_u = '1' and t_es_m = '1' then sig <= "0100"; end if;  -- CARGA
+      when "0100" => -- CER
         if fin_pasada = '1' then
-          if hay_cambio = '1' then sig <= E_B_ANT; else sig <= E_S_LEE0; end if;
+          if hay_cambio = '1' then sig <= "0101"; else sig <= "1100"; end if;  -- B_ANT, S_LEE0
         end if;
-      when E_B_ANT  => sig <= E_B_ANT2;
-      when E_B_ANT2 => sig <= E_B_SCAN;
-      when E_B_SCAN => if qd_es_m = '1' then sig <= E_B_FIN; end if;
-      when E_B_FIN  => if tres_m = '1' then sig <= E_P_PAR; end if;
-      when E_P_PAR  => if fin_fila = '1' then sig <= E_P_CMP; end if;
-      when E_P_CMP  =>
+      when "0101" => sig <= "0110";  -- B_ANT
+      when "0110" => sig <= "0111";  -- B_ANT2
+      when "0111" => if qd_es_m = '1' then sig <= "1000"; end if;  -- B_SCAN
+      when "1000" => if tres_m = '1' then sig <= "1001"; end if;  -- B_FIN
+      when "1001" => if fin_fila = '1' then sig <= "1010"; end if;  -- P_PAR
+      when "1010" => -- P_CMP
         if fg_cmp = '0' then
-          if nxt_es_ult = '1' then sig <= E_P_ULT; else sig <= E_P_PAR; end if;
+          if nxt_es_ult = '1' then sig <= "1011"; else sig <= "1001"; end if;  -- P_ULT, P_PAR
         end if;
-      when E_S_LEE0 => sig <= E_S_LEE;
-      when E_S_LEE  => if r_es_u = '1' then sig <= E_S_ESC; end if;
-      when E_S_ESC  => if j_es_k = '1' then sig <= E_FIN; else sig <= E_S_LEE; end if;
-      when E_FIN    => if inicio = '1' then sig <= E_CAB0; end if;
-      when others   => null;                                 -- E_P_ULT: fin de grupo
+      when "1100" => sig <= "1101";  -- S_LEE0
+      when "1101" => if r_es_u = '1' then sig <= "1110"; end if;  -- S_LEE
+      when "1110" => if j_es_k = '1' then sig <= "1111"; else sig <= "1101"; end if;  -- S_ESC
+      when "1111" => if inicio = '1' then sig <= "0001"; end if;  -- FIN
+      when others   => null;                                 -- "1011": fin de grupo
     end case;
     if fg = '1' then
       if fg_otro = '1' then
-        sig <= E_B_ANT;                                      -- siguiente grupo
+        sig <= "0101";                                      -- siguiente grupo
       elsif fg_sale = '1' then
-        sig <= E_S_LEE0;                                     -- centros estables: escribir
+        sig <= "1100";                                     -- centros estables: escribir
       else
-        sig <= E_CER;                                        -- otra reasignación
+        sig <= "0100";                                        -- otra reasignación
       end if;
     end if;
   end process;
 
-  hab_i     <= '0' when estado = E_REPOSO or estado = E_FIN else '1';
+  hab_i     <= '0' when estado = "0000" or estado = "1111" else '1';  -- REPOSO, FIN
   contar    <= hab_i;
   hab_ram   <= hab_i;
-  leer_rom  <= '1' when estado = E_CAB0 or estado = E_CAB or estado = E_CARGA else '0';
-  pulso_ram <= '1' when estado = E_S_ESC else '0';
-  final     <= '1' when estado = E_FIN else '0';
+  leer_rom  <= '1' when estado = "0001" or estado = "0010" or estado = "0011" else '0';  -- CAB0, CAB, CARGA
+  pulso_ram <= '1' when estado = "1110" else '0';  -- S_ESC
+  final     <= '1' when estado = "1111" else '0';  -- FIN
 
   -- =================================================================== 6. datos
   datos : process (clk)
@@ -525,9 +508,6 @@ begin
     if rising_edge(clk) then
 
       -- ----------------------------------------------- en todos los estados
-      if c_we = '1' then
-        C(to_integer(unsigned(c_dir))) <= c_din;             -- banco de centros
-      end if;
       cnt <= cnt_sig;
       qd  <= q;
       rod <= r;
@@ -545,16 +525,16 @@ begin
       -- ----------------------------------------------- por estado
       case estado is
 
-        when E_REPOSO | E_FIN =>
+        when "0000" | "1111" => -- REPOSO | FIN
           if inicio = '1' then
             t_cnt <= (others => '0');
             x_r   <= (others => '0');
           end if;
 
-        when E_CAB0 =>
+        when "0001" => -- CAB0
           x_r <= s3(13 downto 0);                            -- x <- 1
 
-        when E_CAB =>
+        when "0010" => -- CAB
           k_ult <= y_int(17 downto 14);                      -- cabecera: k-1, D-1, m-1
           u_dim <= y_int(13 downto 10);
           m_ult <= y_int(9 downto 0);
@@ -562,7 +542,7 @@ begin
           seed <= '1';  primera <= '1';  cambio <= '0';  mov <= '0';
           hay  <= '0';  emit <= '0';     ronda <= (others => '0');
 
-        when E_CARGA =>
+        when "0011" => -- CARGA
           x_r <= s3(13 downto 0);                            -- X[i,r] <- ROM[x]; x <- x+1
           -- semillas: C[i] <- i y G[i] <- i (escrituras de c_we y g_we)
           if r_es_u = '1' and t_es_k = '1' then
@@ -575,7 +555,7 @@ begin
             hay   <= '0';
           end if;
 
-        when E_CER =>
+        when "0100" => -- CER
           if v2 = '1' then
             acc <= s3;                                       -- acc <- acc + |a-b|
           end if;
@@ -616,11 +596,11 @@ begin
             end if;
           end if;
 
-        when E_B_ANT =>                                      -- lee G[C[j]]
+        when "0101" =>                                      -- B_ANT: lee G[C[j]]
           q <= (others => '0');  npos <= (others => '0');
           hay_m <= '0';  dos_m <= '0';  tres_m <= '0';  hay <= '0';
 
-        when E_B_ANT2 | E_B_SCAN =>                          -- L[npos] <- {miembro, 0}
+        when "0110" | "0111" =>                          -- B_ANT2 | B_SCAN: L[npos] <- {miembro, 0}
           q <= s5(9 downto 0);
           if esc_lista = '1' then
             npos  <= s3(9 downto 0);
@@ -633,7 +613,7 @@ begin
             hay_m  <= '1';
           end if;
 
-        when E_B_FIN =>
+        when "1000" => -- B_FIN
           if tres_m = '1' then                               -- fila 0: candidato L[0]
             p    <= primero;
             acc  <= (others => '0');
@@ -642,7 +622,7 @@ begin
             hay  <= '0';
           end if;
 
-        when E_P_PAR =>
+        when "1001" => -- P_PAR
           if v2 = '1' then
             acc    <= s3;                                    -- costo(a) <- costo(a) + |a-b|
             colacc <= s4;                                    -- costo(b) <- costo(b) + |a-b|
@@ -655,7 +635,7 @@ begin
             emit <= '0';
           end if;
 
-        when E_P_CMP =>
+        when "1010" => -- P_CMP
           if menor_c = '1' then                              -- mejora estricta
             best <= acc;
             win  <= p;
@@ -668,16 +648,16 @@ begin
             emit <= '1';
           end if;
 
-        when E_S_LEE0 =>
+        when "1100" => -- S_LEE0
           -- la palabra se borra aquí y no en las transiciones que llegan a S_LEE0:
           -- esas condiciones salen de las cadenas de acarreo de U3/U4 y la síntesis
           -- las replicaría en los 100 bits del registro
           word <= (others => '0');
 
-        when E_S_LEE =>
+        when "1101" => -- S_LEE
           word <= word_ins;                                  -- palabra[r-1] <- X[C[j], r-1]
 
-        when E_S_ESC =>                                      -- RAM[j] <- palabra (Pulso_RAM)
+        when "1110" =>                                      -- S_ESC: RAM[j] <- palabra (Pulso_RAM)
           rod <= "0000";
           if j_es_k = '0' then
             j    <= s5(3 downto 0);
@@ -720,7 +700,7 @@ begin
 
   -- =================================================================== salidas
   x         <= x_r;
-  dir_ram   <= sel_grupo when estado = E_FIN else j;
+  dir_ram   <= sel_grupo when estado = "1111" else j;  -- FIN
   datos_ram <= word_ins when hab_i = '1' else (others => 'Z');
   t_ciclos  <= t_cnt;
   k_menos1  <= k_ult;

@@ -10,6 +10,10 @@ Reglas:
      report/assert, access, real.
   5. Los procesos son síncronos (rising_edge(clk)) o combinacionales con lista
      de sensibilidad.
+  6. No hay constantes ni subtipos.
+  7. unsigned, signed y numeric_std solo en las memorias (RAM y banco de
+     registros), para convertir la dirección en índice, como se modelan en
+     clase. La aritmética usa std_logic_unsigned sobre std_logic_vector.
 
 Uso:  python3 sim/revisar_reglas.py      (código de salida 1 si hay fallas)
 """
@@ -40,7 +44,15 @@ PROHIBIDO = [
     (r"\bassert\b", "assert"),
     (r"\baccess\b", "access"),
     (r"\btype\s+\w+\s+is\s*\(", "tipo enumerado"),
+    (r"\bconstant\b", "constante"),
+    (r"\bsubtype\b", "subtipo"),
 ]
+
+# Memorias: únicos archivos donde se permite numeric_std / unsigned / to_integer
+MEMORIAS = {"ram_x.vhd", "ram_g.vhd", "ram_l.vhd", "ram_lc.vhd", "ram_salida.vhd", "banco_c.vhd"}
+SOLO_MEMORIA = [(r"\bnumeric_std\b", "numeric_std"), (r"\bunsigned\s*\(", "unsigned"),
+                (r"\bsigned\s*\(", "signed"), (r"\bto_integer\b", "to_integer"),
+                (r"\bconv_integer\b", "conv_integer")]
 
 DECL = re.compile(
     r"^\s*(?:signal|constant)?\s*([\w\s,]+?)\s*:\s*(?:inout|buffer|in|out)?\s*([A-Za-z_]\w*)", re.I)
@@ -79,6 +91,10 @@ def main():
             for patron, que in PROHIBIDO:
                 if re.search(patron, l, re.I):
                     fallas.append((f, n, que + ": " + l))
+            if os.path.basename(f) not in MEMORIAS:
+                for patron, que in SOLO_MEMORIA:
+                    if re.search(patron, l, re.I):
+                        fallas.append((f, n, que + " fuera de una memoria: " + l))
             # tipo de cada declaración de señal, puerto, genérico o constante
             m = DECL.match(l)
             if m and not re.match(r"^\s*(when|if|elsif|case|with|use|library|end|port map|generic map)\b", l, re.I) \
@@ -95,13 +111,13 @@ def main():
 
     print("Archivos revisados:", len(archivos))
     print("Tipos permitidos:", ", ".join(sorted(permitidos)))
-    print("Conversiones to_integer (índice de memorias y tablas):", conversiones)
+    print("Conversiones to_integer (solo en memorias):", conversiones)
     if fallas:
         for f, n, que in fallas:
             print("FALLA {}:{}: {}".format(f, n, que))
         sys.exit(1)
-    print("Reglas cumplidas: sin variables, sin integer/enumerados, sin funciones ni ciclos,"
-          " solo std_logic y std_logic_vector.")
+    print("Reglas cumplidas: solo std_logic y std_logic_vector; sin variables, constantes,"
+          " subtipos, integer, enumerados, funciones ni ciclos; unsigned solo en memorias.")
 
 
 if __name__ == "__main__":

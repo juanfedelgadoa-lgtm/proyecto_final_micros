@@ -14,22 +14,21 @@
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
-use work.kmed_pkg.all;
 
 entity ram_salida is
   port (
     clk   : in    std_logic;
     hab   : in    std_logic;
     pulso : in    std_logic;
-    dir   : in    t_grp;
-    datos : inout t_centro
+    dir   : in    std_logic_vector(3 downto 0);
+    datos : inout std_logic_vector(99 downto 0)
   );
 end entity ram_salida;
 
 architecture rtl of ram_salida is
-  type t_mem is array (0 to 15) of t_centro;
+  type t_mem is array (0 to 15) of std_logic_vector(99 downto 0);
   signal mem : t_mem := (others => (others => '0'));
-  signal q   : t_centro := (others => '0');
+  signal q   : std_logic_vector(99 downto 0) := (others => '0');
 begin
 
   process (clk)

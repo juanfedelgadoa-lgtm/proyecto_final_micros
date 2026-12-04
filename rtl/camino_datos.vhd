@@ -25,8 +25,7 @@
 -- =============================================================================
 library ieee;
 use ieee.std_logic_1164.all;
-use ieee.numeric_std.all;
-use work.kmed_pkg.all;
+use ieee.std_logic_unsigned.all;     -- + y - sobre std_logic_vector
 
 entity camino_datos is
   generic (
@@ -36,17 +35,17 @@ entity camino_datos is
     clk          : in    std_logic;
     rst          : in    std_logic;
     -- ROM de entrada
-    rom_dir      : out   t_dirrom;
-    rom_dato     : in    t_rom;
+    rom_dir      : out   std_logic_vector(13 downto 0);
+    rom_dato     : in    std_logic_vector(17 downto 0);
     -- RAM de salida
-    ram_dir      : out   t_grp;
-    ram_datos    : inout t_centro;
+    ram_dir      : out   std_logic_vector(3 downto 0);
+    ram_datos    : inout std_logic_vector(99 downto 0);
     hab_ram      : in    std_logic;
-    sel_consulta : in    t_grp;
+    sel_consulta : in    std_logic_vector(3 downto 0);
     -- observación
-    t_ciclos     : out   t_tiempo;
-    k_menos1     : out   t_grp;
-    d_menos1     : out   t_dim;
+    t_ciclos     : out   std_logic_vector(31 downto 0);
+    k_menos1     : out   std_logic_vector(3 downto 0);
+    d_menos1     : out   std_logic_vector(3 downto 0);
 
     -- ======================== control (UC -> CD) ========================
     t_clr, contar      : in std_logic;
@@ -115,74 +114,70 @@ end entity camino_datos;
 
 architecture rtl of camino_datos is
 
-  signal rom_r, rom_int : t_rom := (others => '0');   -- palabra de la ROM
-  constant CERO14 : std_logic_vector(13 downto 0) := (others => '0');
-  constant CERO24 : std_logic_vector(23 downto 0) := (others => '0');
-  constant UNO_T  : std_logic_vector(13 downto 0) := "00000000010000";   -- {t=1, r=0}
+  signal rom_r, rom_int : std_logic_vector(17 downto 0) := (others => '0');   -- palabra de la ROM
 
   -- ------------------------------------------------------------ registros
-  signal t_cnt        : t_tiempo := (others => '0');
-  signal k_ult        : t_grp := (others => '0');
-  signal u_dim        : t_dim := (others => '0');
-  signal m_ult        : t_idx := (others => '0');
-  signal x        : t_dirrom := (others => '0');
-  signal cnt      : t_dirx := (others => '0');   -- {t, r}
-  signal i_iss    : t_idx := (others => '0');
-  signal i_e2     : t_idx := (others => '0');
+  signal t_cnt        : std_logic_vector(31 downto 0) := (others => '0');
+  signal k_ult        : std_logic_vector(3 downto 0) := (others => '0');
+  signal u_dim        : std_logic_vector(3 downto 0) := (others => '0');
+  signal m_ult        : std_logic_vector(9 downto 0) := (others => '0');
+  signal x        : std_logic_vector(13 downto 0) := (others => '0');
+  signal cnt      : std_logic_vector(13 downto 0) := (others => '0');   -- {t, r}
+  signal i_iss    : std_logic_vector(9 downto 0) := (others => '0');
+  signal i_e2     : std_logic_vector(9 downto 0) := (others => '0');
   signal sp_iss   : std_logic := '0';
   signal emit     : std_logic := '0';
   signal pend_first : std_logic := '0';
-  signal j        : t_grp := (others => '0');
-  signal p_iss    : t_idx := (others => '0');
-  signal self_i   : t_idx := (others => '0');
-  signal u_cand        : t_idx := (others => '0');
-  signal tlast    : t_idx := (others => '0');
-  signal q        : t_idx := (others => '0');
-  signal qd       : t_idx := (others => '0');
-  signal npos     : t_idx := (others => '0');
-  signal lastl    : t_idx := (others => '0');
-  signal prevl    : t_idx := (others => '0');
-  signal primero  : t_idx := (others => '0');
+  signal j        : std_logic_vector(3 downto 0) := (others => '0');
+  signal p_iss    : std_logic_vector(9 downto 0) := (others => '0');
+  signal self_i   : std_logic_vector(9 downto 0) := (others => '0');
+  signal u_cand        : std_logic_vector(9 downto 0) := (others => '0');
+  signal tlast    : std_logic_vector(9 downto 0) := (others => '0');
+  signal q        : std_logic_vector(9 downto 0) := (others => '0');
+  signal qd       : std_logic_vector(9 downto 0) := (others => '0');
+  signal npos     : std_logic_vector(9 downto 0) := (others => '0');
+  signal lastl    : std_logic_vector(9 downto 0) := (others => '0');
+  signal prevl    : std_logic_vector(9 downto 0) := (others => '0');
+  signal primero  : std_logic_vector(9 downto 0) := (others => '0');
   signal hay_m, dos_m : std_logic := '0';
-  signal C        : t_banco_c := (others => (others => '0'));
-  signal rod      : t_dim := (others => '0');
-  signal word     : t_centro := (others => '0');
+  signal rod      : std_logic_vector(3 downto 0) := (others => '0');
+  signal word     : std_logic_vector(99 downto 0) := (others => '0');
   signal primera, cambio, mov, seed, bestv : std_logic := '0';
-  signal ronda    : t_ronda := (others => '0');
+  signal ronda    : std_logic_vector(7 downto 0) := (others => '0');
   -- tubería
   signal v1, f1, l1, lu1, sp1 : std_logic := '0';
-  signal un1      : t_idx := (others => '0');
+  signal un1      : std_logic_vector(9 downto 0) := (others => '0');
   signal v2, f2, l2, lu2, sp2 : std_logic := '0';
-  signal un2      : t_idx := (others => '0');
-  signal mag      : t_coord := (others => '0');
+  signal un2      : std_logic_vector(9 downto 0) := (others => '0');
+  signal mag      : std_logic_vector(9 downto 0) := (others => '0');
   signal sg       : std_logic := '0';
-  signal acc      : t_suma := (others => '0');
-  signal best     : t_suma := (others => '0');
-  signal win      : t_idx := (others => '0');
+  signal acc      : std_logic_vector(23 downto 0) := (others => '0');
+  signal best     : std_logic_vector(23 downto 0) := (others => '0');
+  signal win      : std_logic_vector(9 downto 0) := (others => '0');
 
   -- ------------------------------------------------------- combinacional
-  signal r        : t_dim;
-  signal t_pos        : t_idx;
-  signal c_t, c_j : t_idx;
-  signal xa_dir, xb_dir : t_dirx;
-  signal xa_q, xb_q     : t_coord;
-  signal g_dir_a, g_dir_b : t_idx;
-  signal g_din, g_q, g_qa : t_grp;
-  signal l_dir_a, l_dir_b, l_din, l_qa, l_qb : t_idx;
-  signal c_dir    : t_grp;
-  signal c_din    : t_idx;
-  signal dif      : t_dif;       -- U2
-  signal e2_a, e2_b : t_suma;
+  signal r        : std_logic_vector(3 downto 0);
+  signal t_pos        : std_logic_vector(9 downto 0);
+  signal c_t, c_j : std_logic_vector(9 downto 0);
+  signal xa_dir, xb_dir : std_logic_vector(13 downto 0);
+  signal xa_q, xb_q     : std_logic_vector(9 downto 0);
+  signal g_dir_a, g_dir_b : std_logic_vector(9 downto 0);
+  signal g_din, g_q, g_qa : std_logic_vector(3 downto 0);
+  signal l_dir_a, l_dir_b, l_din, l_qa, l_qb : std_logic_vector(9 downto 0);
+  signal c_dir    : std_logic_vector(3 downto 0);
+  signal c_din    : std_logic_vector(9 downto 0);
+  signal dif      : std_logic_vector(10 downto 0);       -- U2
+  signal e2_a, e2_b : std_logic_vector(23 downto 0);
   signal e2_cin   : std_logic;
   signal e2_ext   : std_logic_vector(24 downto 0);
-  signal s24      : t_suma;      -- U3
-  signal inc_a, inc_b : t_dirx;
+  signal s24      : std_logic_vector(23 downto 0);      -- U3
+  signal inc_a, inc_b : std_logic_vector(13 downto 0);
   signal inc_ext  : std_logic_vector(14 downto 0);
-  signal inc_s    : t_dirx;      -- U5
-  signal cnt_d    : t_dirx;
-  signal gan_now  : t_idx;
-  signal res      : t_idx;
-  signal un_iss   : t_idx;
+  signal inc_s    : std_logic_vector(13 downto 0);      -- U5
+  signal cnt_d    : std_logic_vector(13 downto 0);
+  signal gan_now  : std_logic_vector(9 downto 0);
+  signal res      : std_logic_vector(9 downto 0);
+  signal un_iss   : std_logic_vector(9 downto 0);
   signal f_iss, l_iss, lu_iss : std_logic;
   signal r_eq_u_i, r_eq_0_i, t_eq_k_i, t_eq_tlast_i, self_eq_lastl_i : std_logic;
   signal u_eq_lastl : std_logic;
@@ -202,8 +197,10 @@ begin
   t_pos <= cnt(13 downto 4);
 
   -- ===================================================== memorias internas
-  c_t <= C(to_integer(unsigned(cnt(7 downto 4))));
-  c_j <= C(to_integer(unsigned(j)));
+  -- banco de registros C: escribe C[c_dir]; lee C[h] (Cercano) y C[j]
+  banco : entity work.banco_c
+    port map (clk => clk, we => c_we, dir_w => c_dir, din => c_din,
+              dir_1 => cnt(7 downto 4), q_1 => c_t, dir_2 => j, q_2 => c_j);
 
   xa_dir <= cnt                when sel_xa = "00" else
             i_iss & r          when sel_xa = "01" else
@@ -238,22 +235,22 @@ begin
   -- U1: contador de ciclos (en el proceso de registros)
 
   -- U2: resta de E1 con extensión de signo
-  dif <= std_logic_vector(signed(xa_q(9) & xa_q) - signed(xb_q(9) & xb_q));   -- extensión de signo
+  dif <= (xa_q(9) & xa_q) - (xb_q(9) & xb_q);   -- extensión de signo: resta de 11 bits
 
   -- U3: A + B + cin con el acarreo como bit menos significativo
   --     (A & '1') + (B & cin) = 2(A + B + cin) + ...  -> un solo sumador
-  e2_a <= (CERO24)                                when sel_e2 = "00" and f2 = '1' else
+  e2_a <= "000000000000000000000000"      when sel_e2 = "00" and f2 = '1' else
           acc                                     when sel_e2 = "00" else
           ("0000000000" & x)    when sel_e2 = "01" else
           ("00000000000000" & npos);
-  e2_b <= ("00000000000000" & mag) when sel_e2 = "00" else CERO24;
+  e2_b <= ("00000000000000" & mag) when sel_e2 = "00" else "000000000000000000000000";
   e2_cin <= sg when sel_e2 = "00" else '1';
-  e2_ext <= std_logic_vector(unsigned(e2_a & '1') + unsigned(e2_b & e2_cin));
+  e2_ext <= (e2_a & '1') + (e2_b & e2_cin);
   s24    <= e2_ext(24 downto 1);
 
   -- U4: comparador
-  ge        <= '1' when unsigned(s24) >= unsigned(best) else '0';
-  suma_cero <= '1' when s24 = CERO24 else '0';
+  ge        <= '1' when s24 >= best else '0';
+  suma_cero <= '1' when s24 = "000000000000000000000000" else '0';
 
   -- U5: incrementador compartido. Con salto = '1' y operando cnt suma ~r + 1,
   --     es decir, pasa de {t, r} a {t+1, 0} con el mismo sumador.
@@ -264,15 +261,15 @@ begin
            ("0000" & q)     when sel_inc = "100" else
            ("0000000000" & j)     when sel_inc = "101" else
            ("000000" & ronda);
-  inc_b <= "0000000000" & (not r) when salto = '1' else CERO14;
-  inc_ext <= std_logic_vector(unsigned(inc_a & '1') + unsigned(inc_b & '1'));
+  inc_b <= "0000000000" & (not r) when salto = '1' else "00000000000000";
+  inc_ext <= (inc_a & '1') + (inc_b & '1');
   inc_s   <= inc_ext(14 downto 1);
 
   -- ===================================================== multiplexores varios
   cnt_d <= cnt    when cnt_op = "00" else
-           CERO14 when cnt_op = "01" else
+           "00000000000000" when cnt_op = "01" else
            inc_s  when cnt_op = "10" else
-           UNO_T;
+           "00000000010000";                -- {t = 1, r = 0}
 
   gan_now <= un2 when completo = '1' else win;
   res     <= primero when sel_res = '0' else gan_now;
@@ -302,7 +299,7 @@ begin
       if t_clr = '1' then
         t_cnt <= (others => '0');
       elsif contar = '1' then
-        t_cnt <= std_logic_vector(unsigned(t_cnt) + "1");
+        t_cnt <= t_cnt + 1;
       end if;
 
       -- configuración desde la cabecera
@@ -396,10 +393,6 @@ begin
         end if;
       end if;
 
-      -- banco de centros C
-      if c_we = '1' then
-        C(to_integer(unsigned(c_dir))) <= c_din;
-      end if;
 
       -- banderas del algoritmo
       if primera_clr = '1' then primera <= '0'; elsif primera_set = '1' then primera <= '1'; end if;
@@ -487,7 +480,7 @@ begin
   i_eq_m        <= '1' when i_iss = m_ult else '0';
   ie2_eq_m      <= '1' when i_e2 = m_ult else '0';
   j_eq_k        <= '1' when j = k_ult else '0';
-  ronda_ult     <= '1' when ronda = RONDA_ULTIMA else '0';
+  ronda_ult     <= '1' when ronda = "11111110" else '0';   -- ronda 255
   emit_o        <= emit;
   primera_o     <= primera;
   cambio_o      <= cambio;

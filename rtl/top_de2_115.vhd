@@ -6,15 +6,13 @@
 --   KEY[1]   Inicio (un pulso por pulsación)
 --   SW[3:0]  posición de la RAM de salida (grupo) que se muestra
 --   SW[6:4]  página de coordenadas: la LCD muestra x(2p) y x(2p+1)
---   SW[17]   1 = muestra T (ciclos) en lugar del centro
---   LCD      centros y tiempo (ver presentacion.vhd)
+--   LCD      línea 1: centro y dos coordenadas; línea 2: T en ciclos
 --   HEX7..0  T en hexadecimal
 --   LEDG[0]  Final    LEDG[1] Hab_RAM    LEDG[2] Leer_ROM
 --   LEDR     reflejo de los switches
 -- =============================================================================
 library ieee;
 use ieee.std_logic_1164.all;
-use work.kmed_pkg.all;
 
 entity top_de2_115 is
   generic (
@@ -47,17 +45,17 @@ architecture estructural of top_de2_115 is
   signal key1_ant       : std_logic := '1';
   signal rst, inicio    : std_logic := '0';
 
-  signal x         : t_dirrom;
+  signal x         : std_logic_vector(13 downto 0);
   signal leer_rom  : std_logic;
-  signal y         : t_rom;
-  signal dir_ram   : t_grp;
+  signal y         : std_logic_vector(17 downto 0);
+  signal dir_ram   : std_logic_vector(3 downto 0);
   signal hab_ram   : std_logic;
   signal pulso_ram : std_logic;
-  signal datos_ram : t_centro;
+  signal datos_ram : std_logic_vector(99 downto 0);
   signal final     : std_logic;
-  signal t_ciclos  : t_tiempo;
-  signal k_menos1  : t_grp;
-  signal d_menos1  : t_dim;
+  signal t_ciclos  : std_logic_vector(31 downto 0);
+  signal k_menos1  : std_logic_vector(3 downto 0);
+  signal d_menos1  : std_logic_vector(3 downto 0);
   signal idx       : std_logic_vector(4 downto 0);
   signal codigo    : std_logic_vector(7 downto 0);
 
@@ -78,7 +76,7 @@ begin
   end process;
 
   rom : entity work.rom_datos
-    port map (clk => CLOCK_50, leer => leer_rom, dir => x, dato => y);
+    port map (clk => CLOCK_50, leer => leer_rom, x => x, y => y);
 
   proc : entity work.k_medoides
     port map (clk => CLOCK_50, rst => rst, inicio => inicio,
@@ -92,8 +90,8 @@ begin
               dir => dir_ram, datos => datos_ram);
 
   pres : entity work.presentacion
-    port map (clk => CLOCK_50, rst => rst, final => final, procesando => hab_ram,
-              modo_t => sw_s2(17), sel_grupo => sw_s2(3 downto 0), pagina => sw_s2(6 downto 4),
+    port map (clk => CLOCK_50, rst => rst,
+              sel_grupo => sw_s2(3 downto 0), pagina => sw_s2(6 downto 4),
               k_menos1 => k_menos1, d_menos1 => d_menos1, t_ciclos => t_ciclos,
               centro => datos_ram, idx => idx, codigo => codigo);
 

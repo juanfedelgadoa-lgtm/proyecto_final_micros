@@ -3,21 +3,21 @@
 --
 -- Una FSM de 15 estados más la lógica de decisión del motor de flujo.
 --
---   E_REPOSO  espera Inicio
---   E_CAB0    presenta la dirección 0 de la ROM
---   E_CAB     captura k-1, D-1, m-1
---   E_CARGA   escribe X[i,r]; siembra C[j] = j, G[j] = j en la misma pasada
---   E_CER     Cercano en flujo continuo para todos los puntos de la pasada
---   E_B_ANT   pide G[C[j]] (¿el centro anterior sigue en el grupo?)
---   E_B_ANT2  escribe el anterior en L[0] si pertenece; empieza el barrido
---   E_B_SCAN  barre G y escribe en L los demás miembros del grupo j
---   E_B_FIN   grupo vacío / unitario / inicia la búsqueda del medoide
---   E_MED     Medoide en flujo continuo sobre los candidatos de L
---   E_S_LEE0  pide la coordenada 0 del centro j
---   E_S_LEE   pide la coordenada r y guarda la r-1
---   E_S_CAP   guarda la última coordenada
---   E_S_ESC   escribe la palabra en RAM[j] (Pulso_RAM)
---   E_FIN     Final = 1, Hab_RAM = 0, consulta por switches
+--   "0000"  espera Inicio
+--   "0001"    presenta la dirección 0 de la ROM
+--   "0010"     captura k-1, D-1, m-1
+--   "0011"   escribe X[i,r]; siembra C[j] = j, G[j] = j en la misma pasada
+--   "0100"     Cercano en flujo continuo para todos los puntos de la pasada
+--   "0101"   pide G[C[j]] (¿el centro anterior sigue en el grupo?)
+--   "0110"  escribe el anterior en L[0] si pertenece; empieza el barrido
+--   "0111"  barre G y escribe en L los demás miembros del grupo j
+--   "1000"   grupo vacío / unitario / inicia la búsqueda del medoide
+--   "1001"     Medoide en flujo continuo sobre los candidatos de L
+--   "1010"  pide la coordenada 0 del centro j
+--   "1011"   pide la coordenada r y guarda la r-1
+--   "1100"   guarda la última coordenada
+--   "1101"   escribe la palabra en RAM[j] (Pulso_RAM)
+--   "1110"     Final = 1, Hab_RAM = 0, consulta por switches
 --
 -- Decisiones de E2 (todas combinacionales, ver docs/01_diseno.md, sección 5):
 --   corte    = v2 Y hay_mejor Y (suma >= mejor)
@@ -103,22 +103,11 @@ end entity unidad_control;
 
 architecture rtl of unidad_control is
 
-  -- Codificación binaria de los 15 estados (registro de estado de 4 bits)
-  constant E_REPOSO : std_logic_vector(3 downto 0) := "0000";
-  constant E_CAB0   : std_logic_vector(3 downto 0) := "0001";
-  constant E_CAB    : std_logic_vector(3 downto 0) := "0010";
-  constant E_CARGA  : std_logic_vector(3 downto 0) := "0011";
-  constant E_CER    : std_logic_vector(3 downto 0) := "0100";
-  constant E_B_ANT  : std_logic_vector(3 downto 0) := "0101";
-  constant E_B_ANT2 : std_logic_vector(3 downto 0) := "0110";
-  constant E_B_SCAN : std_logic_vector(3 downto 0) := "0111";
-  constant E_B_FIN  : std_logic_vector(3 downto 0) := "1000";
-  constant E_MED    : std_logic_vector(3 downto 0) := "1001";
-  constant E_S_LEE0 : std_logic_vector(3 downto 0) := "1010";
-  constant E_S_LEE  : std_logic_vector(3 downto 0) := "1011";
-  constant E_S_CAP  : std_logic_vector(3 downto 0) := "1100";
-  constant E_S_ESC  : std_logic_vector(3 downto 0) := "1101";
-  constant E_FIN    : std_logic_vector(3 downto 0) := "1110";
+  -- Registro de estado de 4 bits. Códigos:
+  --   0000 REPOSO    0001 CAB0      0010 CAB       0011 CARGA
+  --   0100 CER       0101 B_ANT     0110 B_ANT2    0111 B_SCAN
+  --   1000 B_FIN     1001 MED       1010 S_LEE0    1011 S_LEE
+  --   1100 S_CAP     1101 S_ESC     1110 FIN
   signal estado, sig : std_logic_vector(3 downto 0) := "0000";
 
   -- decisiones del motor de flujo
@@ -133,7 +122,7 @@ begin
   begin
     if rising_edge(clk) then
       if rst = '1' then
-        estado <= E_REPOSO;
+        estado <= "0000";  -- REPOSO
       else
         estado <= sig;
       end if;
@@ -141,7 +130,7 @@ begin
   end process;
 
   -- ---------------------------------------------------------- decisiones de E2
-  en_flujo   <= '1' when estado = E_CER or estado = E_MED else '0';
+  en_flujo   <= '1' when estado = "0100" or estado = "1001" else '0';  -- CER, MED
   corte_i    <= en_flujo and v2 and bestv and ge;
   completo_i <= en_flujo and v2 and l2 and not corte_i;
   udone      <= en_flujo and v2 and (corte_i or l2);
@@ -151,7 +140,7 @@ begin
   kill1_i    <= en_flujo and v2 and sp1_eq_sp2 and (sdone or (corte_i and un1_eq_un2));
   kill_iss   <= en_flujo and emit and v2 and spi_eq_sp2 and (sdone or (corte_i and uni_eq_un2));
   -- en Medoide el candidato no se compara consigo mismo
-  skip       <= emit and r_eq_0 and t_eq_self when estado = E_MED else '0';
+  skip       <= emit and r_eq_0 and t_eq_self when estado = "1001" else '0';  -- MED
 
   completo <= completo_i;
   kill1    <= kill1_i;
@@ -183,30 +172,30 @@ begin
     case estado is
 
       -- ------------------------------------------------------------- reposo
-      when E_REPOSO =>
+      when "0000" => -- REPOSO
         if inicio = '1' then
           t_clr <= '1';
           x_clr <= '1';
-          sig   <= E_CAB0;
+          sig   <= "0001";  -- CAB0
         end if;
 
       -- ------------------------------------------------------------- cabecera
-      when E_CAB0 =>
+      when "0001" => -- CAB0
         leer_rom <= '1'; hab_ram <= '1'; contar <= '1';
         sel_e2 <= "01"; x_inc <= '1';                  -- x = 1
-        sig <= E_CAB;
+        sig <= "0010";  -- CAB
 
-      when E_CAB =>
+      when "0010" => -- CAB
         leer_rom <= '1'; hab_ram <= '1'; contar <= '1';
         cab_ld <= '1';
         sel_e2 <= "01"; x_inc <= '1';                  -- x = 2
         cnt_op <= "01";                                -- {i, r} = {0, 0}
         seed_set <= '1'; ronda_clr <= '1'; primera_set <= '1';
         cambio_clr <= '1'; mov_clr <= '1'; bestv_clr <= '1'; emit_clr <= '1';
-        sig <= E_CARGA;
+        sig <= "0011";  -- CARGA
 
       -- ------------------------------------------------------------- carga
-      when E_CARGA =>
+      when "0011" => -- CARGA
         leer_rom <= '1'; hab_ram <= '1'; contar <= '1';
         we_x <= '1'; sel_xa <= "00";                   -- X[i,r] <= y
         sel_e2 <= "01"; x_inc <= '1';
@@ -221,13 +210,13 @@ begin
           -- último dato: la primera asignación empieza en i = k
           sel_inc <= "010"; i_op <= "10"; ie_op <= "10";
           cnt_op <= "01"; emit_set <= '1'; bestv_clr <= '1';
-          sig <= E_CER;
+          sig <= "0100";  -- CER
         else
           sel_inc <= "000"; salto <= r_eq_u; cnt_op <= "10";
         end if;
 
       -- ------------------------------------------------------------- Cercano
-      when E_CER =>
+      when "0100" => -- CER
         hab_ram <= '1'; contar <= '1';
         sel_xa <= "01"; sel_e2 <= "00"; sel_gr <= "00"; sel_gw <= '1';
         acc_ld <= v2;
@@ -273,31 +262,31 @@ begin
             emit_clr <= '1';
             if primera = '1' or cambio = '1' or dif_g = '1' then
               j_clr <= '1'; mov_clr <= '1';
-              sig <= E_B_ANT;
+              sig <= "0101";  -- B_ANT
             else
               j_clr <= '1'; cnt_op <= "01"; word_clr <= '1';
-              sig <= E_S_LEE0;
+              sig <= "1010";  -- S_LEE0
             end if;
           end if;
         end if;
 
       -- ------------------------------------------------------------- lista del grupo
-      when E_B_ANT =>
+      when "0101" => -- B_ANT
         hab_ram <= '1'; contar <= '1';
         sel_gr <= "01";                                -- lee G[C[j]]
         build_clr <= '1'; bestv_clr <= '1';
-        sig <= E_B_ANT2;
+        sig <= "0110";  -- B_ANT2
 
-      when E_B_ANT2 =>
+      when "0110" => -- B_ANT2
         hab_ram <= '1'; contar <= '1';
         sel_gr <= "10";                                -- lee G[0]
         if g_eq_j = '1' then
           l_wr <= '1'; sel_ld <= '1'; sel_la <= '0'; sel_e2 <= "10";
         end if;
         sel_inc <= "100"; q_inc <= '1';
-        sig <= E_B_SCAN;
+        sig <= "0111";  -- B_SCAN
 
-      when E_B_SCAN =>
+      when "0111" => -- B_SCAN
         hab_ram <= '1'; contar <= '1';
         sel_gr <= "10";
         if g_eq_j = '1' and qd_eq_ant = '0' then
@@ -305,16 +294,16 @@ begin
         end if;
         sel_inc <= "100"; q_inc <= '1';
         if qd_eq_m = '1' then
-          sig <= E_B_FIN;
+          sig <= "1000";  -- B_FIN
         end if;
 
-      when E_B_FIN =>
+      when "1000" => -- B_FIN
         hab_ram <= '1'; contar <= '1';
         if hay_m = '1' and dos_m = '1' then
           -- al menos dos miembros: candidatos L[0], L[1], ...
           med_ini <= '1'; cnt_op <= "11"; pf_set <= '1';
           emit_set <= '1'; bestv_clr <= '1';
-          sig <= E_MED;
+          sig <= "1001";  -- MED
         else
           if hay_m = '1' then                          -- grupo unitario
             c_we <= '1'; sel_cw <= '1'; sel_res <= '0';
@@ -324,24 +313,24 @@ begin
           end if;                                      -- grupo vacío: conserva C[j]
           if j_eq_k = '0' then
             sel_inc <= "101"; j_inc <= '1';
-            sig <= E_B_ANT;
+            sig <= "0101";  -- B_ANT
           else
             sel_inc <= "110"; ronda_inc <= '1';
             if (primera = '0' and mov = '0' and not (hay_m = '1' and dif_c = '1'))
                or ronda_ult = '1' then
               j_clr <= '1'; cnt_op <= "01"; word_clr <= '1';
-              sig <= E_S_LEE0;
+              sig <= "1010";  -- S_LEE0
             else
               primera_clr <= '1'; cambio_clr <= '1';
               i_op <= "01"; ie_op <= "01"; cnt_op <= "01";
               emit_clr <= '0'; emit_set <= '1'; bestv_clr <= '1';
-              sig <= E_CER;
+              sig <= "0100";  -- CER
             end if;
           end if;
         end if;
 
       -- ------------------------------------------------------------- Medoide
-      when E_MED =>
+      when "1001" => -- MED
         hab_ram <= '1'; contar <= '1';
         modo_med <= '1'; sel_xa <= "10"; sel_la <= '1'; sel_e2 <= "00";
         acc_ld <= v2;
@@ -379,64 +368,64 @@ begin
           end if;
           if j_eq_k = '0' then
             sel_inc <= "101"; j_inc <= '1';
-            sig <= E_B_ANT;
+            sig <= "0101";  -- B_ANT
           else
             sel_inc <= "110"; ronda_inc <= '1';
             if (primera = '0' and mov = '0' and dif_c = '0') or ronda_ult = '1' then
               j_clr <= '1'; cnt_op <= "01"; word_clr <= '1';
-              sig <= E_S_LEE0;
+              sig <= "1010";  -- S_LEE0
             else
               primera_clr <= '1'; cambio_clr <= '1';
               i_op <= "01"; ie_op <= "01"; cnt_op <= "01";
               emit_clr <= '0'; emit_set <= '1'; bestv_clr <= '1';
-              sig <= E_CER;
+              sig <= "0100";  -- CER
             end if;
           end if;
         end if;
 
       -- ------------------------------------------------------------- salida
-      when E_S_LEE0 =>
+      when "1010" => -- S_LEE0
         hab_ram <= '1'; contar <= '1';
         sel_xa <= "11";                                -- X[C[j], 0]
         sel_inc <= "000"; cnt_op <= "10";
-        sig <= E_S_LEE;
+        sig <= "1011";  -- S_LEE
 
-      when E_S_LEE =>
+      when "1011" => -- S_LEE
         hab_ram <= '1'; contar <= '1';
         sel_xa <= "11"; cap_en <= '1';                 -- guarda r-1, pide r
         if r_eq_u = '1' then
-          sig <= E_S_CAP;
+          sig <= "1100";  -- S_CAP
         else
           sel_inc <= "000"; cnt_op <= "10";
         end if;
 
-      when E_S_CAP =>
+      when "1100" => -- S_CAP
         hab_ram <= '1'; contar <= '1';
         cap_en <= '1';                                 -- guarda la coordenada D-1
-        sig <= E_S_ESC;
+        sig <= "1101";  -- S_ESC
 
-      when E_S_ESC =>
+      when "1101" => -- S_ESC
         hab_ram <= '1'; contar <= '1';
         pulso_ram <= '1';                              -- RAM[j] <= palabra
         if j_eq_k = '1' then
-          sig <= E_FIN;
+          sig <= "1110";  -- FIN
         else
           sel_inc <= "101"; j_inc <= '1'; cnt_op <= "01"; word_clr <= '1';
-          sig <= E_S_LEE0;
+          sig <= "1010";  -- S_LEE0
         end if;
 
       -- ------------------------------------------------------------- final
-      when E_FIN =>
+      when "1110" => -- FIN
         final <= '1'; consulta <= '1';
         if inicio = '1' then
           t_clr <= '1';
           x_clr <= '1';
-          sig   <= E_CAB0;
+          sig   <= "0001";  -- CAB0
         end if;
 
       -- código sin usar ("1111"): volver al reposo
       when others =>
-        sig <= E_REPOSO;
+        sig <= "0000";  -- REPOSO
 
     end case;
   end process;
