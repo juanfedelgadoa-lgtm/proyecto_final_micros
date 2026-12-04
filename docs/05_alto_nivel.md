@@ -242,9 +242,21 @@ generada y los controles (`docs/03_tarjeta.md`).
 
 ## 8. Cuál entregar
 
+En clase el profesor dijo que ordena por slices y que mira el tiempo solo si los
+slices son parecidos (`docs/06_requisitos_clase.md` §2). La estimación para Xilinx da:
+
+| Procesador | LUT Spartan-3E | Slices Spartan-3E (cota) | LUT Spartan-6 |
+|---|---:|---:|---:|
+| v3 | 829 | ≈ 435 | 513 |
+| v4 | 1 955 | ≈ 998 | 963 |
+
+Con ese criterio conviene entregar v3. v4 sirve como estudio de alternativas: 29 %
+menos ciclos a cambio de unas 2,3 veces los slices. Si la síntesis de XST diera
+slices parecidos, v4 ganaría por tiempo.
+
 | Si el profesor mide… | Conviene |
 |---|---|
-| RAM y sumadores (lo que fija la guía) y después tiempo | v4: empata en RAM y sumadores y usa 29 % menos ciclos en total. |
-| Elementos lógicos y bits de memoria del informe de Quartus antes que el tiempo | v3: 96 flip-flops y unos 24 Kbit de memoria menos. |
+| Slices de la síntesis de ISE, y el tiempo solo si empatan (lo que dijo en clase) | v3 |
+| Solo RAM y sumadores (lo que fija la guía) y después tiempo | v4: empata en RAM y sumadores y usa 29 % menos ciclos en total. |
 | Que la UC y el camino de datos sean entidades separadas con señales de control | v3 (`rtl/`). |
 | Que el VHDL siga la carta ASM estado por estado | v4 (`alto_nivel/`). |

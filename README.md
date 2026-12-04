@@ -20,6 +20,8 @@ enumerados, sin funciones ni ciclos ([`docs/04_reglas_vhdl.md`](docs/04_reglas_v
 | Sumadores/restadores (límite 5) | 5 | 5 |
 | Bits de flip-flop (sin el banco C) | 427 | 523 |
 | Bits de memoria | 179 776 | 204 352 |
+| LUT estimadas en Spartan-3E (procesador) | 829 | 1 955 |
+| Slices estimados en Spartan-3E (procesador) | ≈ 435 | ≈ 998 |
 
 Las dos tienen la misma entidad `k_medoides`, la misma interfaz y dan los mismos
 centros. Comparten memorias X y G, RAM de salida, periféricos, tarjeta y bancos de
@@ -38,6 +40,13 @@ de v3) a cambio de 96 flip-flops y unos 24 Kbit de memoria más. En los 53 casos
 300 casos aleatorios adicionales los centros de ambas versiones coinciden con el
 modelo de referencia en Python.
 
+**Cuál entregar.** El profesor ordena por slices y usa el tiempo solo para desempatar
+(clase del 23 de noviembre). En la estimación v4 ocupa unas 2,3 veces los slices de
+v3, así que conviene entregar **v3** y presentar v4 como alternativa más rápida,
+salvo que la síntesis de ISE dé slices parecidos. Detalle en
+[`docs/06_requisitos_clase.md`](docs/06_requisitos_clase.md).
+
+* Requisitos de la guía y de la clase, recursos, prueba de escritorio y sustentación: [`docs/06_requisitos_clase.md`](docs/06_requisitos_clase.md).
 * Diseño v3 y qué cambia respecto al documento v2.0: [`docs/01_diseno.md`](docs/01_diseno.md).
 * Versión en alto nivel y cuál conviene entregar: [`docs/05_alto_nivel.md`](docs/05_alto_nivel.md).
 
@@ -66,6 +75,7 @@ sim/
   simular.sh            revisa las reglas, compila con GHDL y corre todos los casos
                         (DISENO=alto_nivel para la versión en alto nivel)
   revisar_reglas.py     comprueba las reglas de codificación sobre rtl/ y alto_nivel/
+  estimar_xilinx.sh     estimación de LUT, FF, BRAM y slices para Xilinx (GHDL + Yosys)
   casos/                ROM y resultados esperados de cada caso (generados)
 modelo/
   kmedoides_ref.py      modelo de referencia, formato de ROM, juegos de datos
@@ -80,6 +90,7 @@ docs/
   03_tarjeta.md         compilación, programación y uso en la DE2-115
   04_reglas_vhdl.md     cómo cumple el VHDL las reglas del curso
   05_alto_nivel.md      versión en alto nivel: algoritmo, ASM, unidades, comparación
+  06_requisitos_clase.md requisitos de la guía y de la clase, recursos en ISE, sustentación
 ```
 
 ## Uso rápido
@@ -103,6 +114,8 @@ KEY[1] = Inicio, SW[3:0] = grupo, SW[6:4] = página de coordenadas, SW[17] = ver
 Detalle en [`docs/03_tarjeta.md`](docs/03_tarjeta.md).
 
 ## Supuestos que conviene confirmar con el docente
+
+La lista completa de preguntas está en `docs/06_requisitos_clase.md` §10.
 
 1. **Cabecera de la ROM** (palabras de 18 bits): `[17:14] = k−1`, `[13:10] = D−1`,
    `[9:0] = m−1`. La guía da 4 bits para k y 7 para el número de datos, pero admite
