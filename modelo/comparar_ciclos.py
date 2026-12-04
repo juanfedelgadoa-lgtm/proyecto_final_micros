@@ -4,10 +4,12 @@ Las columnas "Base" y "A+B" aplican las reglas de conteo de la p. 49 del
 documento de diseño v2.0. Este modelo reproduce exactamente las cifras de la
 p. 48 de ese documento (419/392, 4 884/1 712, 23 881/22 459, 88 559/81 339).
 
-La columna "v3" es el T que reporta el banco de pruebas VHDL
-(sim/casos/resultados.txt), es decir, el valor del contador del hardware.
+Las columnas "v3 RTL" y "v4 alto nivel" son el T que reporta el banco de
+pruebas VHDL (sim/casos/resultados_rtl.txt y resultados_alto_nivel.txt), es
+decir, el valor del contador del hardware.
 
-Uso:  python3 modelo/comparar_ciclos.py      (después de ./sim/simular.sh)
+Uso:  ./sim/simular.sh && DISENO=alto_nivel ./sim/simular.sh
+      python3 modelo/comparar_ciclos.py
 """
 import os
 
@@ -105,33 +107,47 @@ def ciclos_doc(X, k, A=True, B=True):
     return cyc, C
 
 
-def leer_resultados():
-    ruta = os.path.join(RAIZ, "sim", "casos", "resultados.txt")
+def leer_resultados(diseno):
+    ruta = os.path.join(RAIZ, "sim", "casos", "resultados_{}.txt".format(diseno))
     res = {}
     if os.path.exists(ruta):
         for linea in open(ruta):
             c = linea.split()
             if len(c) == 6:
-                res[c[0]] = (int(c[4]), c[5])
+                res[c[0]] = int(c[4])
     return res
 
 
+def num(v):
+    return "{:,}".format(v).replace(",", " ") if v else "sin simular"
+
+
 def main():
-    medidos = leer_resultados()
-    print("| Datos | m/D/k | Base v2.0 | A+B v2.0 | v3 (VHDL) | v3 / A+B |")
-    print("|---|---|---:|---:|---:|---:|")
+    rtl = leer_resultados("rtl")
+    an = leer_resultados("alto_nivel")
+    print("| Datos | m/D/k | Base v2.0 | A+B v2.0 | v3 RTL | v4 alto nivel | v4 / A+B | v4 / v3 |")
+    print("|---|---|---:|---:|---:|---:|---:|---:|")
     for nombre, (X, k) in ref.juegos_documento().items():
         base, _ = ciclos_doc(X, k, A=False, B=False)
         ab, Cab = ciclos_doc(X, k)
         Cref, _, _ = ref.kmedoides(X, k)
         assert Cab == Cref
-        t, estado = medidos.get(nombre, (None, "-"))
+        t3, t4 = rtl.get(nombre), an.get(nombre)
         m, D = len(X), len(X[0])
-        v3 = "{:,}".format(t).replace(",", " ") if t else "sin simular"
-        rel = "{:.1%}".format(t / ab).replace(".", ",") if t else "-"
-        print("| {} | {}/{}/{} | {} | {} | {} | {} |".format(
-            nombre, m, D, k, "{:,}".format(base).replace(",", " "),
-            "{:,}".format(ab).replace(",", " "), v3, rel))
+        r_ab = "{:.1%}".format(t4 / ab).replace(".", ",") if t4 else "-"
+        r_v3 = "{:.1%}".format(t4 / t3).replace(".", ",") if t3 and t4 else "-"
+        print("| {} | {}/{}/{} | {} | {} | {} | {} | {} | {} |".format(
+            nombre, m, D, k, num(base), num(ab), num(t3), num(t4), r_ab, r_v3))
+    comunes = sorted(set(rtl) & set(an))
+    if comunes:
+        mejor = sum(1 for c in comunes if an[c] < rtl[c])
+        igual = sum(1 for c in comunes if an[c] == rtl[c])
+        print()
+        print("Casos simulados en ambos diseños: {}; v4 más rápido en {}, igual en {}, "
+              "más lento en {}.".format(len(comunes), mejor, igual, len(comunes) - mejor - igual))
+        print("Suma de T: v3 = {}, v4 = {} ({:.1%})".format(
+            num(sum(rtl[c] for c in comunes)), num(sum(an[c] for c in comunes)),
+            sum(an[c] for c in comunes) / sum(rtl[c] for c in comunes)).replace(".", ","))
 
 
 if __name__ == "__main__":

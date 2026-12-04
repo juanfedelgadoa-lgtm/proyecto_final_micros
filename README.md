@@ -10,24 +10,36 @@ Diseño con caja negra, caja gris (UC + CD) y carta ASM. El VHDL sintetizable us
 solo `std_logic` y `std_logic_vector`: sin variables, sin `integer`, sin tipos
 enumerados, sin funciones ni ciclos ([`docs/04_reglas_vhdl.md`](docs/04_reglas_vhdl.md)).
 
-## Resultado
+## Dos versiones del mismo procesador
 
-| | Límite de la guía | Este diseño (v3) |
+| | `rtl/` (v3) | `alto_nivel/` (v4) |
 |---|---|---|
-| RAM bipuerto | 10 | **4** (X, G, L y RAM de salida) |
-| Sumadores/restadores | 5 | **5** contando el comparador (4 sin contarlo) |
+| Estilo | Estructural: UC y camino de datos como entidades separadas, unidas por señales de control | Comportamental: la carta ASM estado por estado, con transferencias de registros |
+| Medoide | Cada candidato recorre a sus compañeros, con poda | Pares simétricos: cada distancia se calcula una vez y se suma a los dos costos |
+| RAM bipuerto (límite 10) | 4 | 4 |
+| Sumadores/restadores (límite 5) | 5 | 5 |
+| Bits de flip-flop (sin el banco C) | 427 | 523 |
+| Bits de memoria | 179 776 | 204 352 |
 
-| Datos (m/D/k) | Diseño v2.0 (A+B) | v3 | Reducción |
+Las dos tienen la misma entidad `k_medoides`, la misma interfaz y dan los mismos
+centros. Comparten memorias X y G, RAM de salida, periféricos, tarjeta y bancos de
+prueba.
+
+| Datos (m/D/k) | Diseño v2.0 (A+B) | v3 RTL | v4 alto nivel |
 |---|---:|---:|---:|
-| tablero (5/2/2) | 392 | 152 | 61 % |
-| dispersos (64/10/6) | 81 339 | 41 823 | 49 % |
-| 1024 puntos (1024/10/15) | 5 529 504 | 1 862 942 | 66 % |
+| tablero (5/2/2) | 392 | 152 | 142 |
+| dispersos (64/10/6) | 81 339 | 41 823 | 31 348 |
+| 1024 puntos (1024/10/15) | 5 529 504 | 1 862 942 | 1 343 541 |
+| 1024 puntos (1024/4/8) | 5 154 191 | 1 127 460 | 726 642 |
 
 Ciclos de reloj desde que se habilita la lectura de la ROM hasta la última escritura
-en la RAM. En los 53 casos de prueba y en 300 casos aleatorios adicionales los
-centros coinciden con el modelo de referencia en Python.
+en la RAM. v4 es más rápida en los 53 casos de prueba (en total, 71 % de los ciclos
+de v3) a cambio de 96 flip-flops y unos 24 Kbit de memoria más. En los 53 casos y en
+300 casos aleatorios adicionales los centros de ambas versiones coinciden con el
+modelo de referencia en Python.
 
-Qué cambia respecto al diseño v2.0 y por qué: [`docs/01_diseno.md`](docs/01_diseno.md), sección 0.
+* Diseño v3 y qué cambia respecto al documento v2.0: [`docs/01_diseno.md`](docs/01_diseno.md).
+* Versión en alto nivel y cuál conviene entregar: [`docs/05_alto_nivel.md`](docs/05_alto_nivel.md).
 
 ## Estructura
 
@@ -45,23 +57,29 @@ rtl/                    VHDL sintetizable
   lcd_hd44780.vhd       controlador de la LCD 16x2
   hex7seg.vhd           displays de 7 segmentos
   top_de2_115.vhd       nivel superior para la DE2-115
+alto_nivel/             versión en alto nivel (usa el resto de rtl/)
+  k_medoides.vhd        procesador descrito como la carta ASM (16 estados)
+  ram_lc.vhd            lista L de 1024 x 34: índice y costo de cada miembro
 sim/
   tb_k_medoides.vhd     banco de pruebas del procesador contra el modelo
   tb_sistema.vhd        tarjeta completa con un modelo de la LCD
   simular.sh            revisa las reglas, compila con GHDL y corre todos los casos
-  revisar_reglas.py     comprueba las reglas de codificación sobre rtl/
+                        (DISENO=alto_nivel para la versión en alto nivel)
+  revisar_reglas.py     comprueba las reglas de codificación sobre rtl/ y alto_nivel/
   casos/                ROM y resultados esperados de cada caso (generados)
 modelo/
   kmedoides_ref.py      modelo de referencia, formato de ROM, juegos de datos
   generar_casos.py      escribe sim/casos/
   generar_rom_vhdl.py   escribe rtl/rom_datos.vhd para la tarjeta
-  comparar_ciclos.py    ciclos de v2.0 (su modelo) frente a v3 (simulación)
-quartus/                proyecto de Quartus para la DE2-115 (.qpf, .qsf, .sdc)
+  comparar_ciclos.py    ciclos de v2.0 (su modelo) frente a v3 y v4 (simulación)
+quartus/                proyecto de Quartus para la DE2-115, versión RTL
+quartus_alto_nivel/     proyecto de Quartus para la DE2-115, versión en alto nivel
 docs/
   01_diseno.md          documento de diseño: caja negra y gris, algoritmo, ASM, recursos
   02_verificacion.md    método de prueba y resultados
   03_tarjeta.md         compilación, programación y uso en la DE2-115
   04_reglas_vhdl.md     cómo cumple el VHDL las reglas del curso
+  05_alto_nivel.md      versión en alto nivel: algoritmo, ASM, unidades, comparación
 ```
 
 ## Uso rápido
@@ -69,16 +87,18 @@ docs/
 Simulación (GHDL 3 o posterior y Python 3):
 
 ```bash
-./sim/simular.sh                  # todos los casos, unos 2 minutos
-./sim/simular.sh tablero          # un caso
-python3 modelo/comparar_ciclos.py # tabla de ciclos v2.0 frente a v3
+./sim/simular.sh                        # versión RTL, todos los casos (unos 2 minutos)
+DISENO=alto_nivel ./sim/simular.sh      # versión en alto nivel
+./sim/simular.sh tablero                # un caso
+python3 modelo/comparar_ciclos.py       # tabla de ciclos v2.0 / v3 / v4
 ```
 
 En ISim, ModelSim o Questa: compilar `rtl/*.vhd` en el orden de `sim/simular.sh` y
 los bancos de prueba (todo es VHDL-93), y ejecutar `tb_k_medoides` con los genéricos
 `CASO=tablero` y `CARPETA=<ruta a sim/casos>`.
 
-Tarjeta: abrir `quartus/kmedoides.qpf`, compilar y programar. KEY[0] = reset,
+Tarjeta: abrir `quartus/kmedoides.qpf` (RTL) o `quartus_alto_nivel/kmedoides.qpf`
+(alto nivel), compilar y programar. KEY[0] = reset,
 KEY[1] = Inicio, SW[3:0] = grupo, SW[6:4] = página de coordenadas, SW[17] = ver T.
 Detalle en [`docs/03_tarjeta.md`](docs/03_tarjeta.md).
 
@@ -86,10 +106,11 @@ Detalle en [`docs/03_tarjeta.md`](docs/03_tarjeta.md).
 
 1. **Cabecera de la ROM** (palabras de 18 bits): `[17:14] = k−1`, `[13:10] = D−1`,
    `[9:0] = m−1`. La guía da 4 bits para k y 7 para el número de datos, pero admite
-   m = 1024 y no dice dónde va D. Cambiarlo afecta solo a `kmed_pkg.vhd` y a
-   `kmedoides_ref.py`.
+   m = 1024 y no dice dónde va D. Cambiarlo afecta solo a la carga de la cabecera
+   en el procesador (estado CAB) y a `kmedoides_ref.py`.
 2. **RAM de salida:** k posiciones de 100 bits, un centro completo por posición
    (coordenada r en los bits `[10r+9:10r]`), como indica "l posiciones" en la guía.
-3. **Tope de rondas:** 255 (genérico `RONDAS_MAX`), solo como seguridad.
-4. **Comparador:** se cuenta como una de las 5 unidades aritméticas para cumplir el
-   límite con cualquier interpretación.
+3. **Tope de rondas:** 255 (constante `RONDA_ULTIMA` de `kmed_pkg.vhd`), solo como seguridad.
+4. **Comparador:** en v3 se cuenta como una de las 5 unidades aritméticas; en v4 la
+   comparación la hace un sumador (acarreo de A + ~B + 1), así que son 5 sumadores
+   en cualquier interpretación.

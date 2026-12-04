@@ -1,8 +1,15 @@
 # Uso en la tarjeta DE2-115
 
-El proyecto de Quartus está en `quartus/` y apunta a la tarjeta Terasic DE2-115
-(Cyclone IV E EP4CE115F29C7, reloj de 50 MHz). Las asignaciones de pines salen de
-la hoja de Terasic para esa tarjeta.
+Hay dos proyectos de Quartus para la tarjeta Terasic DE2-115 (Cyclone IV E
+EP4CE115F29C7, reloj de 50 MHz), uno por versión del procesador:
+
+| Proyecto | Procesador |
+|---|---|
+| `quartus/kmedoides.qpf` | versión RTL (`rtl/k_medoides.vhd`) |
+| `quartus_alto_nivel/kmedoides.qpf` | versión en alto nivel (`alto_nivel/k_medoides.vhd`) |
+
+Los dos usan los mismos pines (hoja de Terasic para la DE2-115), el mismo archivo de
+restricciones de reloj, la misma ROM y los mismos controles.
 
 ## 1. Compilar y programar
 
@@ -14,11 +21,13 @@ la hoja de Terasic para esa tarjeta.
    ```
    El CSV lleva k en la primera línea y un punto por línea (`x0,x1,...`). El script
    reescribe `rtl/rom_datos.vhd` e imprime los centros que debe mostrar la LCD.
-2. Abrir `quartus/kmedoides.qpf` en Quartus Prime (Lite 18 o posterior).
+2. Abrir `quartus/kmedoides.qpf` o `quartus_alto_nivel/kmedoides.qpf` en Quartus
+   Prime (Lite 18 o posterior).
 3. *Processing → Start Compilation*.
 4. Revisar en el informe:
    * *Fitter → Resource Section → RAM Summary*: deben aparecer X (16 384 × 10),
-     G (1 024 × 4), L (1 024 × 10), la RAM de salida y la ROM, todas en M9K.
+     G (1 024 × 4), L (1 024 × 10 en RTL, 1 024 × 34 en alto nivel), la RAM de
+     salida y la ROM, todas en M9K.
    * *TimeQuest → Slow 1200mV 85C Model → Setup Summary*: holgura positiva para
      CLOCK_50. Si fuera negativa, ver la sección 4.
 5. *Tools → Programmer*, cable USB-Blaster, archivo `output_files/kmedoides.sof`.
@@ -47,7 +56,7 @@ por omisión (`separados`, k = 4, D = 8) se ve:
 | 1 | 2 | `C01  x4 = -145` / `C01  x5 = -144` |
 | 2 | 3 | `C02  x6 = +100` / `C02  x7 = +101` |
 | 3 | 1 | `C03  x2 = +353` / `C03  x3 = +354` |
-| cualquiera | SW[17] = 1 | `T (ciclos):` / `11140` |
+| cualquiera | SW[17] = 1 | `T (ciclos):` / `11140` (RTL) o `7821` (alto nivel) |
 
 Con un grupo j ≥ k la LCD muestra `Grupo jj no existe, k = kk`.
 

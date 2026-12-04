@@ -27,3 +27,7 @@ quartus/c5_pin_model_dump.txt
 __pycache__/
 *.pyc
 sim/casos/resultados_*.txt
+quartus_alto_nivel/db/
+quartus_alto_nivel/incremental_db/
+quartus_alto_nivel/output_files/
+quartus_alto_nivel/*.qws

@@ -1,6 +1,7 @@
 # Reglas de codificación VHDL
 
-Reglas del curso para el VHDL (ISE / Quartus, FPGA) y cómo las cumple `rtl/`.
+Reglas del curso para el VHDL (ISE / Quartus, FPGA) y cómo las cumplen `rtl/` y
+`alto_nivel/`.
 `sim/revisar_reglas.py` las comprueba automáticamente y `sim/simular.sh` lo ejecuta
 antes de compilar; si alguna regla falla, la simulación no corre.
 
@@ -31,12 +32,14 @@ antes de compilar; si alguna regla falla, la simulación no corre.
 | `bcd_secuencial.vhd` | camino de datos | Registros de desplazamiento y 10 instancias de `ajuste_bcd`. |
 | `ajuste_bcd.vhd`, `hex7seg.vhd` | combinacional | Tablas `with … select`. |
 | `top_de2_115.vhd` | estructural | Instancias del sistema y sincronizadores de las entradas. |
+| `alto_nivel/k_medoides.vhd` | FSM + camino de datos en un archivo | Proceso de control (registro de estado y estado siguiente), proceso de datos (transferencias por estado) y proceso de unidades (operandos de U3, U4, U5). La separación es por procesos; ver `05_alto_nivel.md`. |
+| `alto_nivel/ram_lc.vhd` | memoria | Lista L de 1 024 × 34 con lectura síncrona. |
 
 ## 3. Lo que queda y por qué es hardware
 
 | Construcción | Dónde | Por qué es correcta |
 |---|---|---|
-| `to_integer(unsigned(dir))` | Índices de las memorias X, G, L, RAM de salida, ROM, banco C y tablas de texto (20 usos) | Es la conversión de tipo que exigen las plantillas oficiales de XST y de Quartus para inferir RAM y ROM. No declara ninguna señal entera: el resultado es el decodificador de direcciones de la memoria. |
+| `to_integer(unsigned(dir))` | Índices de las memorias X, G, L, RAM de salida, ROM, banco C y tablas de texto (26 usos entre las dos versiones) | Es la conversión de tipo que exigen las plantillas oficiales de XST y de Quartus para inferir RAM y ROM. No declara ninguna señal entera: el resultado es el decodificador de direcciones de la memoria. |
 | `unsigned(…)`, `signed(…)` | Operandos de los sumadores, la resta y el comparador | Conversiones de tipo que indican si la operación es con o sin signo. No hay señales de esos tipos; las entradas y salidas son `std_logic_vector`. |
 | Valores iniciales `:= (others => '0')` | Registros y memorias | Son los valores de encendido de la FPGA (INIT de flip-flops y de bloques RAM); XST y Quartus los respetan. La secuencia no depende de ellos: el reset síncrono lleva la UC a REPOSO. |
 | `'Z'` en `datos_ram` | Bus de la RAM de salida | La guía exige un solo bus bidireccional. Dentro de la FPGA, XST y Quartus lo convierten en multiplexores; en pines sería un búfer de tres estados real. |
@@ -59,10 +62,10 @@ python3 sim/revisar_reglas.py          # reglas de codificación sobre rtl/
 Salida de `revisar_reglas.py` sobre la versión actual:
 
 ```
-Archivos revisados: 15
+Archivos revisados: 17
 Tipos permitidos: std_logic, std_logic_vector, t_banco_c, t_centro, t_contenido, t_coord,
   t_dif, t_dim, t_dirrom, t_dirx, t_grp, t_idx, t_mem, t_rom, t_ronda, t_suma, t_texto, t_tiempo
-Conversiones to_integer (índice de memorias y tablas): 20
+Conversiones to_integer (índice de memorias y tablas): 26
 Reglas cumplidas: sin variables, sin integer/enumerados, sin funciones ni ciclos,
   solo std_logic y std_logic_vector.
 ```
