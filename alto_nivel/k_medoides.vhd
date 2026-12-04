@@ -596,8 +596,6 @@ begin
               j    <= (others => '0');
               if hay_cambio = '1' then
                 mov  <= '0';
-              else
-                word <= (others => '0');
               end if;
             end if;
           end if;
@@ -654,6 +652,12 @@ begin
             emit <= '1';
           end if;
 
+        when E_S_LEE0 =>
+          -- la palabra se borra aquí y no en las transiciones que llegan a S_LEE0:
+          -- esas condiciones salen de las cadenas de acarreo de U3/U4 y la síntesis
+          -- las replicaría en los 100 bits del registro
+          word <= (others => '0');
+
         when E_S_LEE =>
           word <= word_ins;                                  -- palabra[r-1] <- X[C[j], r-1]
 
@@ -679,7 +683,6 @@ begin
           ronda <= s5(7 downto 0);
           if fg_sale = '1' then
             j    <= (others => '0');
-            word <= (others => '0');
           else                                               -- otra reasignación
             primera <= '0';  cambio <= '0';
             i_iss <= (others => '0');  i_e2 <= (others => '0');

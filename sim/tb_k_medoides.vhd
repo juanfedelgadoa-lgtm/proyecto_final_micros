@@ -69,6 +69,12 @@ architecture tb of tb_k_medoides is
 
   signal pulsos     : natural := 0;
   signal dir_mala   : boolean := false;
+  -- control independiente del contador T: ciclos con Hab_RAM = 1 desde Inicio
+  signal ciclos_hab : natural := 0;
+  signal hab_ant    : std_logic := '0';
+  signal leer_mal   : boolean := false;   -- Leer_ROM no sube en el primer ciclo contado
+  signal pulso_mal  : boolean := false;   -- Hab_RAM baja sin que el último ciclo fuera un pulso
+  signal pulso_ant  : std_logic := '0';
 
 begin
 
@@ -93,6 +99,31 @@ begin
 
   ram : entity work.ram_salida
     port map (clk => clk, hab => hab_ram, pulso => pulso_ram, dir => dir_ram, datos => datos_ram);
+
+  -- vigila el contador: T debe igualar los ciclos con Hab_RAM = 1; el conteo
+  -- empieza con Leer_ROM y termina con el último Pulso_RAM
+  process (clk)
+  begin
+    if rising_edge(clk) then
+      hab_ant   <= hab_ram;
+      pulso_ant <= pulso_ram;
+      if inicio = '1' then
+        ciclos_hab <= 0;
+        leer_mal   <= false;
+        pulso_mal  <= false;
+      else
+        if hab_ram = '1' then
+          ciclos_hab <= ciclos_hab + 1;
+        end if;
+        if hab_ram = '1' and hab_ant = '0' and leer_rom /= '1' then
+          leer_mal <= true;
+        end if;
+        if hab_ram = '0' and hab_ant = '1' and pulso_ant /= '1' then
+          pulso_mal <= true;
+        end if;
+      end if;
+    end if;
+  end process;
 
   -- vigila los pulsos de escritura: deben ir a 0, 1, ..., k-1 en orden
   process (clk)
@@ -163,6 +194,20 @@ begin
       end if;
       if hab_ram /= '0' then
         report CASO & ": Hab_RAM sigue en 1 después de Final" severity error;
+        errores := errores + 1;
+      end if;
+      if to_integer(unsigned(t_ciclos)) /= ciclos_hab then
+        report CASO & ": T = " & integer'image(to_integer(unsigned(t_ciclos))) &
+               " pero Hab_RAM estuvo en 1 durante " & integer'image(ciclos_hab) & " ciclos"
+          severity error;
+        errores := errores + 1;
+      end if;
+      if leer_mal then
+        report CASO & ": el conteo empezó sin Leer_ROM = 1" severity error;
+        errores := errores + 1;
+      end if;
+      if pulso_mal then
+        report CASO & ": Hab_RAM bajó sin que el último ciclo fuera una escritura" severity error;
         errores := errores + 1;
       end if;
 

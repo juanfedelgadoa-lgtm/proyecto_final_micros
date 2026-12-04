@@ -100,6 +100,7 @@ architecture rtl of presentacion is
   signal ra, rb   : t_dim;
   signal va, vb   : t_coord;
   signal mag_a, mag_b : t_coord;
+  signal or_a, or_b : t_coord;            -- OR de los bits de la derecha
   signal p        : std_logic_vector(3 downto 0);   -- columna dentro de la línea
   signal linea2   : std_logic;
   signal r_lin    : t_dim;
@@ -143,8 +144,30 @@ begin
     centro(89 downto 80) when "1000",
     centro(99 downto 90) when others;
 
-  mag_a <= std_logic_vector(unsigned(not va) + "1") when va(9) = '1' else va;
-  mag_b <= std_logic_vector(unsigned(not vb) + "1") when vb(9) = '1' else vb;
+  -- |v| sin sumador: para v negativo, -v invierte cada bit que tenga algún 1 a
+  -- su derecha (-v = not v + 1). or_a(i) = v(i-1) or ... or v(0).
+  or_a(0) <= '0';
+  or_a(1) <= va(0);
+  or_a(2) <= va(1) or or_a(1);
+  or_a(3) <= va(2) or or_a(2);
+  or_a(4) <= va(3) or or_a(3);
+  or_a(5) <= va(4) or or_a(4);
+  or_a(6) <= va(5) or or_a(5);
+  or_a(7) <= va(6) or or_a(6);
+  or_a(8) <= va(7) or or_a(7);
+  or_a(9) <= va(8) or or_a(8);
+  or_b(0) <= '0';
+  or_b(1) <= vb(0);
+  or_b(2) <= vb(1) or or_b(1);
+  or_b(3) <= vb(2) or or_b(2);
+  or_b(4) <= vb(3) or or_b(3);
+  or_b(5) <= vb(4) or or_b(4);
+  or_b(6) <= vb(5) or or_b(5);
+  or_b(7) <= vb(6) or or_b(6);
+  or_b(8) <= vb(7) or or_b(7);
+  or_b(9) <= vb(8) or or_b(8);
+  mag_a <= va xor (or_a and (9 downto 0 => va(9)));
+  mag_b <= vb xor (or_b and (9 downto 0 => vb(9)));
 
   conv : entity work.bcd_secuencial
     port map (clk => clk, rst => rst, inicio => bcd_ini, bin => bcd_in,
