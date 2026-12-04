@@ -13,9 +13,9 @@ set_global_assignment -name MAX_CORE_JUNCTION_TEMP 85
 set_global_assignment -name RESERVE_ALL_UNUSED_PINS_WEAK_PULLUP "AS INPUT TRI-STATED"
 set_global_assignment -name CYCLONEII_RESERVE_NCEO_AFTER_CONFIGURATION "USE AS REGULAR IO"
 
-set_global_assignment -name VHDL_FILE ../rtl/kmed_pkg.vhd
 set_global_assignment -name VHDL_FILE ../rtl/ram_x.vhd
 set_global_assignment -name VHDL_FILE ../rtl/ram_g.vhd
+set_global_assignment -name VHDL_FILE ../rtl/banco_c.vhd
 set_global_assignment -name VHDL_FILE ../alto_nivel/ram_lc.vhd
 set_global_assignment -name VHDL_FILE ../rtl/ram_salida.vhd
 set_global_assignment -name VHDL_FILE ../alto_nivel/k_medoides.vhd

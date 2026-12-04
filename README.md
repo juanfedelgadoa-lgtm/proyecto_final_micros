@@ -7,8 +7,9 @@ Procesador que lee m puntos de 2 a 10 dimensiones desde una ROM, los agrupa en k
 grupos (2 a 15) con el algoritmo K-medoides y distancia Manhattan, escribe un centro
 por posición en la RAM de salida y permite consultarlos en la LCD con los switches.
 Diseño con caja negra, caja gris (UC + CD) y carta ASM. El VHDL sintetizable usa
-solo `std_logic` y `std_logic_vector`: sin variables, sin `integer`, sin tipos
-enumerados, sin funciones ni ciclos ([`docs/04_reglas_vhdl.md`](docs/04_reglas_vhdl.md)).
+solo `std_logic` y `std_logic_vector`: sin variables, constantes, subtipos,
+`integer`, funciones ni ciclos; `unsigned` solo dentro de las memorias y la
+aritmética con `std_logic_unsigned` ([`docs/04_reglas_vhdl.md`](docs/04_reglas_vhdl.md)).
 
 ## Dos versiones del mismo procesador
 
@@ -20,8 +21,8 @@ enumerados, sin funciones ni ciclos ([`docs/04_reglas_vhdl.md`](docs/04_reglas_v
 | Sumadores/restadores (límite 5) | 5 | 5 |
 | Bits de flip-flop (sin el banco C) | 427 | 523 |
 | Bits de memoria | 179 776 | 204 352 |
-| LUT estimadas en Spartan-3E (procesador) | 829 | 1 955 |
-| Slices estimados en Spartan-3E (procesador) | ≈ 435 | ≈ 998 |
+| LUT estimadas en Spartan-3E (procesador) | 815 | 2 035 |
+| Slices estimados en Spartan-3E (procesador) | ≈ 428 | ≈ 1 038 |
 
 Las dos tienen la misma entidad `k_medoides`, la misma interfaz y dan los mismos
 centros. Comparten memorias X y G, RAM de salida, periféricos, tarjeta y bancos de
@@ -54,14 +55,14 @@ salvo que la síntesis de ISE dé slices parecidos. Detalle en
 
 ```
 rtl/                    VHDL sintetizable
-  kmed_pkg.vhd          subtipos std_logic_vector y constantes
   k_medoides.vhd        procesador (caja gris: UC + CD)
   unidad_control.vhd    FSM de 15 estados + decisiones del motor de distancia
   camino_datos.vhd      registros, 5 unidades aritméticas, memorias X, G, L y banco C
   ram_x/ram_g/ram_l.vhd memorias X, G y L: RAM bipuerto con lectura síncrona
+  banco_c.vhd           banco de registros C (medoide de cada grupo), lectura asíncrona
   ram_salida.vhd        RAM de resultados con bus bidireccional
   rom_datos.vhd         ROM de prueba con los datos (generada)
-  presentacion.vhd      texto de la LCD (centros, T, mensajes)
+  presentacion.vhd      texto de la LCD: centro elegido y T
   bcd_secuencial.vhd    binario a decimal sin sumadores (usa ajuste_bcd.vhd)
   lcd_hd44780.vhd       controlador de la LCD 16x2
   hex7seg.vhd           displays de 7 segmentos
@@ -91,6 +92,7 @@ docs/
   04_reglas_vhdl.md     cómo cumple el VHDL las reglas del curso
   05_alto_nivel.md      versión en alto nivel: algoritmo, ASM, unidades, comparación
   06_requisitos_clase.md requisitos de la guía y de la clase, recursos en ISE, sustentación
+  07_ise.md             archivos de cada versión para ISE, simulación y síntesis
 ```
 
 ## Uso rápido
@@ -110,7 +112,8 @@ los bancos de prueba (todo es VHDL-93), y ejecutar `tb_k_medoides` con los gené
 
 Tarjeta: abrir `quartus/kmedoides.qpf` (RTL) o `quartus_alto_nivel/kmedoides.qpf`
 (alto nivel), compilar y programar. KEY[0] = reset,
-KEY[1] = Inicio, SW[3:0] = grupo, SW[6:4] = página de coordenadas, SW[17] = ver T.
+KEY[1] = Inicio, SW[3:0] = grupo, SW[6:4] = página de coordenadas. La LCD muestra
+`C03 x0 -512 +511` en la línea 1 y `T=0001862942` en la línea 2.
 Detalle en [`docs/03_tarjeta.md`](docs/03_tarjeta.md).
 
 ## Supuestos que conviene confirmar con el docente
@@ -123,7 +126,7 @@ La lista completa de preguntas está en `docs/06_requisitos_clase.md` §10.
    en el procesador (estado CAB) y a `kmedoides_ref.py`.
 2. **RAM de salida:** k posiciones de 100 bits, un centro completo por posición
    (coordenada r en los bits `[10r+9:10r]`), como indica "l posiciones" en la guía.
-3. **Tope de rondas:** 255 (constante `RONDA_ULTIMA` de `kmed_pkg.vhd`), solo como seguridad.
+3. **Tope de rondas:** 255 (literal `"11111110"` en la comparación `ronda_ult`), solo como seguridad.
 4. **Comparador:** en v3 se cuenta como una de las 5 unidades aritméticas; en v4 la
    comparación la hace un sumador (acarreo de A + ~B + 1), así que son 5 sumadores
    en cualquier interpretación.

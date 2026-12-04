@@ -25,7 +25,7 @@ con el dibujo de dos grupos. Aplica a las dos versiones: `rtl/` (v3) y `alto_niv
 | 14 | Habilitador general de escritura en alto; al bajar termina el conteo | Guía p. 2; `12:43:45 · 03:30` | `hab_ram` en 1 desde CAB0 hasta la última escritura. El banco de pruebas exige T = ciclos con `hab_ram` = 1 | Cumple |
 | 15 | Un solo bus de datos de entrada/salida y un bus de direcciones | Guía p. 2 | `datos_ram` bidireccional y `dir_ram` | Cumple |
 | 16 | LCD: centro del grupo elegido con switches, todas sus coordenadas | Guía p. 2; `12:50:16 · 04:02–04:51` | SW[3:0] = grupo, SW[6:4] = página de dos coordenadas | Cumple |
-| 17 | LCD: también el conteo de ciclos | `12:43:45 · 02:57` | SW[17] = 1 muestra T en decimal; HEX7…0 en hexadecimal | Cumple |
+| 17 | LCD: también el conteo de ciclos | `12:43:45 · 02:57` | Línea 2 de la LCD: `T=` y 10 dígitos decimales, siempre visible; HEX7…0 en hexadecimal | Cumple |
 | 18 | Contador para 1–2 s, del orden de millones | `12:43:45 · 02:29` | T de 32 bits (85 s a 50 MHz). Peor caso medido: 1,86 M ciclos (37 ms a 50 MHz) | Cumple |
 | 19 | Caja negra y caja gris antes del VHDL | Guía p. 2 | `01_diseno.md` secciones 1 y 2; sección 5 de este documento | Cumple |
 | 20 | Algoritmo con modelado ASM | Guía p. 2 | Carta ASM en `01_diseno.md` §5 (v3) y `05_alto_nivel.md` §5 (v4); tabla por estado en la sección 6 | Cumple |
@@ -48,25 +48,27 @@ versiones; las que cuentan son las del informe de XST.
 
 | | LUT | Flip-flops | RAMB16 | RAM distribuida (banco C) | Slices (cota inferior) |
 |---|---:|---:|---:|---:|---:|
-| v3, procesador | 829 | 427 | 12 | 20 RAM16X1D | ≈ 435 |
-| v4, procesador | 1 955 | 523 | 13 | 20 RAM16X1D | ≈ 998 |
-| v3, sistema completo con LCD | 1 785 | 820 | 13 | 120 | ≈ 1 013 |
-| v4, sistema completo con LCD | 3 028 | 916 | 14 | 120 | ≈ 1 634 |
+| v3, procesador | 815 | 427 | 12 | 20 RAM16X1D | ≈ 428 |
+| v4, procesador | 2 035 | 523 | 13 | 20 RAM16X1D | ≈ 1 038 |
+| v3, sistema completo con LCD | 1 902 | 830 | 12 | 120 | ≈ 1 071 |
+| v4, sistema completo con LCD | 3 085 | 926 | 13 | 120 | ≈ 1 663 |
 
 ### Spartan-6 (por ejemplo XC6SLX9: 1 430 slices, 5 720 LUT, 32 RAMB16)
 
 | | LUT | Flip-flops | RAMB16 | Slices (cota inferior) |
 |---|---:|---:|---:|---:|
-| v3, procesador | 513 | 427 | 12 | ≈ 130 |
-| v4, procesador | 963 | 523 | 13 | ≈ 242 |
-| v3, sistema completo | 992 | 820 | 13 | ≈ 253 |
-| v4, sistema completo | 1 425 | 916 | 14 | ≈ 361 |
+| v3, procesador | 516 | 427 | 12 | ≈ 130 |
+| v4, procesador | 923 | 523 | 13 | ≈ 232 |
+| v3, sistema completo | 1 126 | 830 | 12 | ≈ 286 |
+| v4, sistema completo | 1 516 | 926 | 13 | ≈ 384 |
 
 La cota de slices es máx(LUT, FF) dividido entre lo que cabe en un slice; el
-empaquetado real de MAP suele dar algo más.
+empaquetado real de MAP suele dar algo más. En el "sistema completo" Yosys deja la
+ROM de prueba (un `case`) en LUT; XST normalmente la lleva a un bloque RAM. De todos
+modos esa ROM la reemplaza la del profesor.
 
 **Consecuencia para la entrega.** v4 usa 29 % menos ciclos, pero en estas
-estimaciones ocupa entre 1,9 y 2,3 veces los slices de v3. Con el criterio que dio el
+estimaciones ocupa entre 1,3 y 2,4 veces los slices de v3. Con el criterio que dio el
 profesor (primero slices, el tiempo solo desempata), **conviene entregar v3** y
 presentar v4 como estudio de alternativas. Hay que confirmarlo sintetizando las dos
 en ISE con la FPGA del laboratorio: si XST diera slices parecidos, v4 ganaría por
@@ -75,7 +77,7 @@ tiempo.
 Al revisar esta parte apareció un problema de la v4: borrar la palabra de salida de
 100 bits en las transiciones que decide la cadena de acarreo hacía que la síntesis
 copiara esa lógica en los 100 bits (4 131 LUT). Ahora la palabra se borra en S_LEE0 y
-la v4 queda en 1 955 LUT con el mismo comportamiento.
+la v4 queda en unas 2 000 LUT con el mismo comportamiento.
 
 ### Cómo lo va a contar XST
 
@@ -246,7 +248,7 @@ empate). Grupo 1 = {2, 3, 4} (anterior X[2] primero): costos 3, 2 y 3, gana X[3]
 1, 1, 1], igual que antes: cambio = 0 → converge.
 
 **Salida.** RAM[0] = (0,0), RAM[1] = (5,0). Con SW[3:0] = 1 la LCD muestra
-`C01  x0 =   +5` / `C01  x1 =   +0`. T = 152 ciclos (v3) o 142 (v4).
+`C01 x0 +005 +000` / `T=0000000152`. T = 152 ciclos (v3) o 142 (v4).
 
 ## 8. Verificación
 
@@ -261,7 +263,7 @@ empate). Grupo 1 = {2, 3, 4} (anterior X[2] primero): costos 3, 2 y 3, gana X[3]
 | Consulta por switches | `tb_sistema` | 7 pantallas de LCD comprobadas (centros, páginas, grupo inexistente, T) |
 | Inicio y detención del contador | `tb_k_medoides` | T = ciclos con Hab_RAM = 1; el conteo empieza con Leer_ROM y termina con el último Pulso_RAM; T no cambia después de Final |
 | ROM combinacional | `simular.sh` | Mismos centros y mismos T |
-| Reglas de VHDL | `revisar_reglas.py` | 17 archivos sin variables, integer, funciones ni ciclos |
+| Reglas de VHDL | `revisar_reglas.py` | 17 archivos sin variables, constantes, integer, funciones ni ciclos; `unsigned` solo en memorias |
 
 Total: 53 casos + prueba de la LCD en las dos versiones y 300 casos aleatorios
 adicionales, todos iguales al modelo de referencia.

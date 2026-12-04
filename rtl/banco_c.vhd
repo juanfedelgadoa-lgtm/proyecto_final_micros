@@ -24,16 +24,16 @@ end entity banco_c;
 
 architecture rtl of banco_c is
   type t_banco is array (0 to 15) of std_logic_vector(9 downto 0);
-  signal reg : t_banco := (others => (others => '0'));
+  signal regs : t_banco := (others => (others => '0'));
 begin
   process (clk)
   begin
     if rising_edge(clk) then
       if we = '1' then
-        reg(to_integer(unsigned(dir_w))) <= din;
+        regs(to_integer(unsigned(dir_w))) <= din;
       end if;
     end if;
   end process;
-  q_1 <= reg(to_integer(unsigned(dir_1)));
-  q_2 <= reg(to_integer(unsigned(dir_2)));
+  q_1 <= regs(to_integer(unsigned(dir_1)));
+  q_2 <= regs(to_integer(unsigned(dir_2)));
 end architecture rtl;

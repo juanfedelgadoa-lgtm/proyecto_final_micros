@@ -19,7 +19,7 @@ FAMILIA="${1:-xc3se}"
 TRABAJO="$RAIZ/sim/trabajo/xilinx"
 mkdir -p "$TRABAJO"
 
-COMUNES=(rtl/kmed_pkg.vhd rtl/ram_x.vhd rtl/ram_g.vhd rtl/ram_salida.vhd)
+COMUNES=(rtl/ram_x.vhd rtl/ram_g.vhd rtl/banco_c.vhd rtl/ram_salida.vhd)
 V3=(rtl/ram_l.vhd rtl/camino_datos.vhd rtl/unidad_control.vhd rtl/k_medoides.vhd)
 V4=(alto_nivel/ram_lc.vhd alto_nivel/k_medoides.vhd)
 PERIF=(rtl/ajuste_bcd.vhd rtl/bcd_secuencial.vhd rtl/presentacion.vhd rtl/lcd_hd44780.vhd
@@ -29,8 +29,8 @@ sintetizar () {   # nombre, entidad superior, archivos...
   local nombre="$1" top="$2"; shift 2
   local dir="$TRABAJO/$nombre"
   rm -rf "$dir"; mkdir -p "$dir"
-  (cd "$RAIZ" && "$GHDL" -a --std=93 --workdir="$dir" "$@" &&
-   "$GHDL" --synth --std=93 --workdir="$dir" --out=verilog "$top" > "$dir/netlist.v" 2> "$dir/ghdl.txt")
+  (cd "$RAIZ" && "$GHDL" -a --std=93 -fsynopsys -fexplicit --workdir="$dir" "$@" &&
+   "$GHDL" --synth --std=93 -fsynopsys -fexplicit --workdir="$dir" --out=verilog "$top" > "$dir/netlist.v" 2> "$dir/ghdl.txt")
   "$YOSYS" -q -p "read_verilog $dir/netlist.v; synth_xilinx -family $FAMILIA -top $top; \
                   tee -q -o $dir/stat.txt stat" > "$dir/yosys.txt" 2>&1
   python3 - "$dir/stat.txt" "$nombre" "$FAMILIA" <<'EOF'

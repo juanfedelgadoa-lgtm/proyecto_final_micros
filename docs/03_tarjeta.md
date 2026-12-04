@@ -40,7 +40,6 @@ restricciones de reloj, la misma ROM y los mismos controles.
 | KEY[1] | Inicio: lee la ROM, calcula y escribe los centros |
 | SW[3:0] | Posición de la RAM de salida (grupo j) que se muestra |
 | SW[6:4] | Página p: la LCD muestra las coordenadas x(2p) y x(2p+1) |
-| SW[17] | 1: muestra T en ciclos; 0: muestra el centro |
 | LEDG[0] | Final |
 | LEDG[1] | Hab_RAM (procesando) |
 | LEDG[2] | Leer_ROM |
@@ -52,13 +51,14 @@ por omisión (`separados`, k = 4, D = 8) se ve:
 
 | SW[3:0] | SW[6:4] | LCD |
 |---|---|---|
-| 0 | 0 | `C00  x0 = -399` / `C00  x1 = -398` |
-| 1 | 2 | `C01  x4 = -145` / `C01  x5 = -144` |
-| 2 | 3 | `C02  x6 = +100` / `C02  x7 = +101` |
-| 3 | 1 | `C03  x2 = +353` / `C03  x3 = +354` |
-| cualquiera | SW[17] = 1 | `T (ciclos):` / `11140` (RTL) o `7821` (alto nivel) |
+| 0 | 0 | `C00 x0 -399 -398` |
+| 1 | 2 | `C01 x4 -145 -144` |
+| 2 | 3 | `C02 x6 +100 +101` |
+| 3 | 1 | `C03 x2 +353 +354` |
 
-Con un grupo j ≥ k la LCD muestra `Grupo jj no existe, k = kk`.
+La línea 2 muestra siempre `T=` y los ciclos en decimal: cuenta durante el
+procesamiento y queda fija al terminar (`T=0000011140` con la v3, `T=0000007821` con
+la v4). Con un grupo j ≥ k, o una página sin coordenadas, los valores quedan en blanco.
 
 ## 3. Cambiar de tarjeta
 

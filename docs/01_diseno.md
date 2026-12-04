@@ -327,7 +327,7 @@ stateDiagram-v2
 
 Contar y Hab_RAM valen 1 en todos los estados menos REPOSO y FIN. Leer_ROM vale 1
 en CAB0, CAB y CARGA. El reset lleva a REPOSO desde cualquier estado. El tope de
-rondas (constante `RONDA_ULTIMA` de `kmed_pkg.vhd`: 255 rondas) fuerza la salida a S_LEE0 al final de una
+rondas (255, literal `"11111110"` en `ronda_ult`) fuerza la salida a S_LEE0 al final de una
 ronda de Medoide; no se alcanza en ninguno de los casos de prueba.
 
 ### 5.1 Bloques ASM por estado
@@ -411,7 +411,7 @@ puerto A ya tiene el próximo candidato `L[u]`.
 
 Cada unidad hace a lo sumo una operación por flanco. U5 atiende un solo operando por
 flanco: el contador del motor avanza en los ciclos de emisión, y los índices i, u,
-j y ronda avanzan en los flancos en que el contador se pone en una constante.
+j y ronda avanzan en los flancos en que el contador se pone en un valor fijo.
 
 ## 7. Recursos
 
@@ -455,7 +455,7 @@ guía está en RAM y sumadores, que es donde v3 ahorra.
    docente pide una coordenada por palabra, cambia solo el bloque de salida
    (S_LEE…S_ESC escribirían D palabras por centro).
 3. **Tope de rondas.** 255 rondas. La guía no lo exige; en clase se mencionó un
-   máximo de iteraciones. Se cambia con la constante `RONDA_ULTIMA` de `kmed_pkg.vhd`.
+   máximo de iteraciones. Se cambia en la comparación `ronda_ult` del camino de datos.
 4. **Frecuencia.** La ruta más larga va de los registros de E2 al contador de emisión
    (U3 → U4 → decisión → U5). Falta medirla con el analizador de tiempos de Quartus a
    50 MHz. Si no cumple, T no cambia (cuenta ciclos): basta con bajar el reloj.

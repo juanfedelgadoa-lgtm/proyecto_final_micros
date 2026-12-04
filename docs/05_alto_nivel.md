@@ -226,7 +226,7 @@ Pares del grupo de 4 puntos: fila 0 con 3 pares (6 + 3 ciclos), fila 1 con 2 par
 | 6. Proceso `datos` | Camino de datos: transferencias de registros en cada estado. |
 
 Cumple las mismas reglas que la versión RTL: solo `std_logic` y `std_logic_vector`,
-estados como constantes, sin variables, funciones, procedimientos ni ciclos
+estados como literales, sin variables, constantes, funciones, procedimientos ni ciclos
 (`sim/revisar_reglas.py` revisa `rtl/` y `alto_nivel/`).
 
 ## 7. Cómo usarla
@@ -247,8 +247,8 @@ slices son parecidos (`docs/06_requisitos_clase.md` §2). La estimación para Xi
 
 | Procesador | LUT Spartan-3E | Slices Spartan-3E (cota) | LUT Spartan-6 |
 |---|---:|---:|---:|
-| v3 | 829 | ≈ 435 | 513 |
-| v4 | 1 955 | ≈ 998 | 963 |
+| v3 | 815 | ≈ 428 | 513 |
+| v4 | 2 035 | ≈ 1 038 | 963 |
 
 Con ese criterio conviene entregar v3. v4 sirve como estudio de alternativas: 29 %
 menos ciclos a cambio de unas 2,3 veces los slices. Si la síntesis de XST diera

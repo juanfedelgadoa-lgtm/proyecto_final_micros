@@ -99,16 +99,15 @@ Con el juego `separados` en la ROM (centros X[4], X[5], X[6], X[7]):
 
 | Switches | Línea 1 | Línea 2 |
 |---|---|---|
-| antes de Inicio | `K-medoides FPGA ` | `KEY1 = Inicio   ` |
-| SW = 0 (grupo 0, página 0) | `C00  x0 = -399  ` | `C00  x1 = -398  ` |
-| SW[3:0] = 3, SW[6:4] = 1 | `C03  x2 = +353  ` | `C03  x3 = +354  ` |
-| SW[3:0] = 2, SW[6:4] = 3 | `C02  x6 = +100  ` | `C02  x7 = +101  ` |
-| SW[3:0] = 1, SW[6:4] = 4 (D = 8) | `C01             ` | `C01             ` |
-| SW[3:0] = 9 (k = 4) | `Grupo 09 no     ` | `existe, k = 04  ` |
-| SW[17] = 1 | `T (ciclos):     ` | `           11140` |
+| antes de Inicio | `C00 x0 +000     ` | `T=0000000000    ` |
+| SW = 0 (grupo 0, página 0) | `C00 x0 -399 -398` | `T=0000011140    ` |
+| SW[3:0] = 3, SW[6:4] = 1 | `C03 x2 +353 +354` | `T=0000011140    ` |
+| SW[3:0] = 2, SW[6:4] = 3 | `C02 x6 +100 +101` | `T=0000011140    ` |
+| SW[3:0] = 1, SW[6:4] = 4 (D = 8) | `C01             ` | `T=0000011140    ` |
+| SW[3:0] = 9 (k = 4) | `C09             ` | `T=0000011140    ` |
 
-Formato de números con un centro armado a mano: `+5`, `-7`, `+0`, `-512`, `+42`,
-`+511`, `-99`, `+100`, todos correctos.
+Formato de números con un centro armado a mano: `+005`, `-007`, `+000`, `-512`, `+042`,
+`+511`, `-099`, `+100`, todos correctos.
 
 ## 5. Síntesis de comprobación con GHDL
 
