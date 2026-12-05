@@ -78,19 +78,21 @@ La dirección de la RAM la pone el procesador mientras `hab_ram = 1` y el visual
    U1: t + 1
 ```
 
-Registros del procesador (205 flip-flops en la estimación): `st`, `t` (27), `cnt` (25), `aux` (14), `nk`, `nd` (4 c/u), `nm` (11), `j` (4), `acc`, `best` (24 c/u), `win` (10), `h1`, `h2` (4 c/u), banderas `v1 f1 l1 l2 poda cambio`.
+Registros del procesador (178 flip-flops en la estimación): `st`, `t` (27), `cnt` (25), `aux` (14), `nk`, `nd` (4 c/u), `nm` (11), `j` (4), `acc`, `best` (24 c/u), `win` (10), `h1`, `h2` (4 c/u), banderas `v1 f1 l1 l2 poda cambio`.
 
 ## 4. Memorias
 
 | Memoria | Tamaño | Puertos | Lectura | Implementación | Contenido |
 |---|---|---|---|---|---|
-| X (`ram_x`) | 16384 × 10 | A: escritura y lectura, B: lectura | dirección registrada | 10 RAMB16 | coordenada r del punto i en `{i, r}` |
-| G (`ram_g`) | 1024 × 4 | escritura y lectura en la misma dirección | dirección registrada | 1 RAMB16 | grupo de cada punto |
-| L (`ram_l`) | 1024 × 10 | A: escritura y lectura, B: lectura | dirección registrada | 1 RAMB16 | miembros del grupo en curso |
+| X (`ram_x`) | 16384 × 10 | A: escritura y lectura, B: lectura | síncrona | 10 RAMB16 | coordenada r del punto i en `{i, r}` |
+| G (`ram_g`) | 1024 × 4 | escritura y lectura en la misma dirección | síncrona | 1 RAMB16 | grupo de cada punto |
+| L (`ram_l`) | 1024 × 10 | A: escritura y lectura, B: lectura | síncrona | 1 RAMB16 | miembros del grupo en curso |
 | C (`banco_c`) | 16 × 10 | escritura y lectura | asíncrona (banco de registros) | 10 RAM16X1D (LUT) | índice del medoide de cada grupo |
-| Salida (`ram_salida`) | 256 × 10 | un bus de datos `inout` y uno de direcciones | dirección registrada | 1 RAMB16 | centros `{j, r}` |
+| Salida (`ram_salida`) | 256 × 10 | un bus de datos `inout` y uno de direcciones | síncrona | 1 RAMB16 | centros `{j, r}` |
 
-Todas siguen el modelo de RAM de clase (`ram_blk(conv_integer(...)) <= data`); la única diferencia es que la dirección de lectura se guarda en un registro, como pide XST para usar bloques RAMB16 en lugar de slices. C es pequeña y se lee en el mismo ciclo, como recomendó el profesor para el banco de registros.
+Todas siguen el modelo de RAM de clase (`ram_blk(conv_integer(...)) <= data`); la única diferencia es que la lectura `q <= ram_blk(conv_integer(...))` va dentro del flanco de reloj (lectura síncrona), como pide XST para usar bloques RAMB16 en lugar de slices. El dato sale en el ciclo siguiente. C es pequeña y se lee en el mismo ciclo, como recomendó el profesor para el banco de registros.
+
+No se usa la otra plantilla de XST (registrar la dirección de lectura y leer fuera del flanco): en X las dos direcciones comparten la coordenada r, XST une esos registros iguales y ya no reconoce el puerto B, que termina armado con LUT (16384 × 10 en RAM distribuida, más que toda la FPGA).
 
 ## 5. Unidades funcionales y su asignación
 
@@ -241,15 +243,15 @@ Estimación con GHDL + Yosys (`sim/estimar_xilinx.sh`, familia Spartan-3A). Es u
 
 | Bloque | LUT | Flip-flops | RAMB16 | Slices (cota) |
 |---|---|---|---|---|
-| Procesador `kmedoides` (con memorias) | 614 + 10 RAM16X1D | 205 | 12 | ≈ 317 |
-| Sistema completo | 935 + 10 RAM16X1D | 332 | 14 | ≈ 478 |
+| Procesador `kmedoides` (con memorias) | 510 + 10 RAM16X1D | 178 | 12 | ≈ 265 |
+| Sistema completo | 854 + 10 RAM16X1D | 305 | 14 | ≈ 437 |
 | XC3S700A disponible | 11 776 | 11 776 | 20 | 5 888 |
 
-En el informe de síntesis de XST ("HDL Synthesis Report") el procesador debe mostrar 5 sumadores/restadores: `t + 1` (puede salir como contador), `op2 + 1`, `(cnt or masc) + 1`, la resta de 11 bits y la suma de 25 bits con acarreo. El visualizador y el antirrebote tienen sus propios contadores de tiempo.
+XST (ISE) con `kmedoides` como entidad superior reporta en "HDL Synthesis Report": **5 Adders/Subtractors** (11-bit subtractor, 14-bit adder, dos 25-bit adder y 27-bit adder: la resta, `op2 + 1`, `(cnt or masc) + 1`, la suma con acarreo y `t + 1`), una FSM de 17 estados con codificación one-hot y 6 RAM inferidas (X y L aparecen dos veces porque tienen dos puertos de lectura; luego se unen en un bloque bipuerto cada una). El visualizador y el antirrebote tienen sus propios contadores de tiempo. El aviso `suma_ext<0> is assigned but never used` es esperado: ese bit solo sirve para meter el acarreo de entrada en la suma.
 
 ## 12. Proyecto en ISE
 
-1. New Project → familia Spartan3A and Spartan3AN, dispositivo XC3S700A, encapsulado FG484, velocidad −4, síntesis XST, lenguaje VHDL.
+1. New Project → familia Spartan3A and Spartan3AN, dispositivo XC3S700A, encapsulado FG484, velocidad **−4** (la de la tarjeta; con −5 el informe de tiempos sale optimista), síntesis XST, lenguaje VHDL.
 2. Agregar los archivos de `vhdl/`: `ram_x.vhd`, `ram_g.vhd`, `ram_l.vhd`, `banco_c.vhd`, `ram_salida.vhd`, `kmedoides.vhd`, `rom_datos.vhd`, `ajuste_bcd.vhd`, `antirrebote.vhd`, `visualizador_lcd.vhd`, `top_kmedoides.vhd` y `kmedoides.ucf`.
 3. `top_kmedoides` como entidad superior → Synthesize → Implement Design → Generate Programming File → iMPACT para cargar la tarjeta.
 4. Simulación en ISim: agregar `sim/tb_kmedoides.vhd` (copiar `sim/casos/tablero.rom` y `.esp` a una carpeta `casos/` junto al proyecto, o cambiar el genérico `CARPETA`) y correr 10 µs para "tablero".
@@ -261,7 +263,7 @@ Uso en la tarjeta: BTN_SOUTH reinicia, BTN_NORTH inicia; LED0 se enciende al ter
 
 * **¿Por qué 5 sumadores?** Cada operación aritmética está escrita una sola vez como señal concurrente (U1 … U5) y los estados toman su resultado. Si se escribiera `x <= x + 1`, `j <= j + 1`, `i <= i + 1` en cada estado, XST pondría un sumador por línea.
 * **¿Cómo se cuentan 3 índices con un sumador?** Con la máscara (sección 5): los campos que llegaron a su límite se llenan de unos y el `+1` los reinicia y pasa el acarreo.
-* **¿Por qué la dirección de lectura registrada?** Es la forma en que XST reconoce un bloque RAMB16. X tiene 163 840 bits; en LUT ocuparía más que toda la FPGA. C sí es asíncrona porque es pequeña.
+* **¿Por qué la lectura síncrona?** Es la forma en que XST reconoce un bloque RAMB16. X tiene 163 840 bits; en LUT ocuparía más que toda la FPGA. C sí es asíncrona porque es pequeña.
 * **¿Cómo se calcula |a − b| sin otro sumador?** `|d| = (d xor s) + s`, s = signo; el `+ s` es el acarreo de entrada de U5.
 * **¿Qué pasa en un empate?** Cercano: gana el grupo de menor índice (solo mejora estricta, centros en orden). Medoide: gana el centro anterior; si no participa, el miembro de menor índice.
 * **¿Por qué termina sin tope de rondas?** Sección 7.

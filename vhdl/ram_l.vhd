@@ -3,7 +3,7 @@
 -- RAM bipuerto, mismo modelo que X:
 --   puerto A: escritura de la lista y lectura del candidato L[u];
 --   puerto B: lectura del miembro L[t].
--- Direcciones de lectura registradas -> bloque RAMB16.
+-- Lectura síncrona (el dato sale en el ciclo siguiente) -> bloque RAMB16.
 -- =============================================================================
 library ieee;
 use ieee.std_logic_1164.all;
@@ -24,7 +24,6 @@ end ram_l;
 architecture modelo of ram_l is
   type ram_type is array (0 to 1023) of std_logic_vector(9 downto 0);
   signal ram_blk : ram_type;
-  signal reg_a, reg_b : std_logic_vector(9 downto 0);
 begin
   process (c)
   begin
@@ -32,10 +31,8 @@ begin
       if we = '1' then
         ram_blk(conv_integer(add_a)) <= data;
       end if;
-      reg_a <= add_a;
-      reg_b <= add_b;
+      q_a <= ram_blk(conv_integer(add_a));
+      q_b <= ram_blk(conv_integer(add_b));
     end if;
   end process;
-  q_a <= ram_blk(conv_integer(reg_a));
-  q_b <= ram_blk(conv_integer(reg_b));
 end modelo;

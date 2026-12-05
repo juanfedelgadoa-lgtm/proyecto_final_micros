@@ -67,8 +67,8 @@ combinacional, 300 de estrés y la prueba del sistema con la LCD.
 | grande_aleatorio | 1024 | 10 | 15 | 1 929 818 |
 
 Recursos estimados con Yosys para Spartan-3A (referencia; el dato oficial es el de ISE):
-procesador ≈ 614 LUT, 205 flip-flops, 12 RAMB16 (≈ 317 slices); sistema completo ≈ 935 LUT,
-332 flip-flops, 14 RAMB16 (≈ 478 slices de 5 888).
+procesador ≈ 510 LUT, 178 flip-flops, 12 RAMB16 (≈ 265 slices); sistema completo ≈ 854 LUT,
+305 flip-flops, 14 RAMB16 (≈ 437 slices de 5 888). XST reporta 5 Adders/Subtractors en `kmedoides`.
 
 ## Simular con GHDL
 

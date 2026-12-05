@@ -86,7 +86,7 @@ architecture asm of kmedoides is
 
   -- condiciones
   signal a_es_m, b_es_k, c_es_d, c_es_1, a_es_n, b_es_n, g_es_j : std_logic;
-  signal vacio, jmas_es_k, es_ant, menor, salto, mc, mb, medoide : std_logic;
+  signal vacio, jmas_es_k, es_ant, menor, salto, mc, mb, medoide, movio : std_logic;
   signal win_now : std_logic_vector(3 downto 0);
 
   -- memorias
@@ -166,6 +166,7 @@ begin
   es_ant    <= '1' when medoide = '1' and l_qa = c_q else '0';
   menor     <= '1' when (acc & '0') < (best & es_ant) else '0';
   win_now   <= h2 when menor = '1' else win(3 downto 0);
+  movio     <= '1' when vacio = '0' and win /= c_q else '0';   -- el centro del grupo j cambió
 
   -- máscara del contador: salto = "siguiente a" (siguiente punto o candidato)
   salto <= '1' when st = s_scan or st = s_cerf or (st = s_med and poda = '1') else '0';
@@ -325,7 +326,7 @@ begin
           end if;
 
         when s_gf =>                                   -- C[j] <- ganador; j <- j + 1
-          if vacio = '0' and win /= c_q then
+          if movio = '1' then
             cambio <= '1';
           end if;
           j   <= aux_mas(3 downto 0);
@@ -333,7 +334,7 @@ begin
           st  <= s_lis;
           if jmas_es_k = '1' then                      -- último grupo
             best <= (others => '1');
-            if cambio = '0' and (vacio = '1' or win = c_q) then
+            if cambio = '0' and movio = '0' then
               cnt <= "0000000000000000000000001";
               j   <= "0000";
               st  <= s_sal1;                           -- ningún centro se movió: salida
