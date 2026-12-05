@@ -1,0 +1,17 @@
+digraph {
+  graph [rankdir=LR, bgcolor="transparent", nodesep=0.32, ranksep=0.55, pad=0.08]
+  node [shape=box, style="rounded,filled", fillcolor="#edf2f7", color="#34485e", fontname="Helvetica", fontsize=13, margin="0.10,0.08"]
+  edge [fontname="Helvetica", fontsize=11, color="#34485e", arrowsize=0.65]
+  ROM [label="ROM de entrada"]
+  algo [label="Procesador K-medoides\nASM + RAM de centros", fillcolor="#d6e5f3", penwidth=1.4]
+  lcd [label="Visualizador LCD\nASM de manejo y conversión", fillcolor="#d6e5f3", penwidth=1.4]
+  pantalla [label="LCD 16 × 2", fillcolor="#ffffff"]
+  sw [label="Switches\nSTART, RESET y botón T"]
+  ROM -> algo [label="y, dato"]
+  algo -> ROM [label="x, leer_rom", constraint=false]
+  algo -> lcd [label="centro, T y estado"]
+  lcd -> pantalla [label="DB7:4, RS, E"]
+  sw -> algo [label="grupo e inicio"]
+  sw -> lcd [label="grupo y modo T", constraint=false]
+  {rank=same; ROM; sw}
+}
