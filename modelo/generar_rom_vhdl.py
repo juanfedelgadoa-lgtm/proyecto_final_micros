@@ -1,4 +1,4 @@
-"""Genera rtl/rom_datos.vhd con los datos que se cargan en la tarjeta.
+"""Genera vhdl/rom_datos.vhd con los datos que se cargan en la tarjeta.
 
 Uso:
   python3 modelo/generar_rom_vhdl.py                  juego "separados" (por omisión)
@@ -16,7 +16,7 @@ import sys
 import kmedoides_ref as ref
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SALIDA = os.path.join(RAIZ, "rtl", "rom_datos.vhd")
+SALIDA = os.path.join(RAIZ, "vhdl", "rom_datos.vhd")
 
 
 def leer_csv(ruta):
@@ -43,16 +43,18 @@ def main():
     lineas = []
     lineas.append("-- " + "=" * 77)
     lineas.append("-- rom_datos.vhd  (GENERADO por modelo/generar_rom_vhdl.py, no editar)")
-    lineas.append("-- ROM de prueba con lectura síncrona (se infiere en bloques de RAM).")
-    lineas.append("--   Palabra 0: [17:14] k-1, [13:10] D-1, [9:0] m-1")
+    lineas.append("-- ROM de prueba: arreglo con valor inicial y lectura síncrona -> bloque RAMB16.")
+    lineas.append("--   Palabra 0: [17:14] k, [13:10] D, [9:0] m (1024 se escribe 0)")
     lineas.append("--   Palabras 1..m*D: coordenadas de 10 bits en complemento a 2 en [9:0]")
     lineas.append("-- Juego: {}   m = {}   D = {}   k = {}".format(nombre, len(X), len(X[0]), k))
-    lineas.append("-- Centros esperados (posición de la RAM: coordenadas):")
+    lineas.append("-- Centros esperados (RAM de salida, posición {j, r}, r = 1..D):")
     for j, c in enumerate(C):
         lineas.append("--   C{:02d} = X[{}] = {}".format(j, c, X[c]))
     lineas.append("-- " + "=" * 77)
+    prof = 1 << w_dir
     lineas.append("library ieee;")
     lineas.append("use ieee.std_logic_1164.all;")
+    lineas.append("use ieee.std_logic_unsigned.all;")
     lineas.append("")
     lineas.append("entity rom_datos is")
     lineas.append("  port (")
@@ -61,23 +63,25 @@ def main():
     lineas.append("    x    : in  std_logic_vector(13 downto 0);   -- dirección")
     lineas.append("    y    : out std_logic_vector(17 downto 0)    -- palabra")
     lineas.append("  );")
-    lineas.append("end entity rom_datos;")
+    lineas.append("end rom_datos;")
     lineas.append("")
-    lineas.append("architecture rtl of rom_datos is")
+    lineas.append("architecture tabla of rom_datos is")
+    lineas.append("  type rom_type is array (0 to {}) of std_logic_vector(17 downto 0);".format(prof - 1))
+    lineas.append("  signal rom : rom_type := (")
+    for i in range(prof):
+        w = palabras[i] if i < len(palabras) else 0
+        fin_l = "," if i < prof - 1 else ");"
+        lineas.append('    "{}"{}'.format(format(w, "018b"), fin_l))
     lineas.append("begin")
     lineas.append("  process (clk)")
     lineas.append("  begin")
-    lineas.append("    if rising_edge(clk) then")
+    lineas.append("    if clk'event and clk = '1' then")
     lineas.append("      if leer = '1' then")
-    lineas.append("        case x({} downto 0) is".format(w_dir - 1))
-    for i, w in enumerate(palabras):
-        lineas.append('          when "{}" => y <= "{}";'.format(format(i, "0{}b".format(w_dir)), format(w, "018b")))
-    lineas.append("          when others => y <= (others => '0');")
-    lineas.append("        end case;")
+    lineas.append("        y <= rom(conv_integer(x({} downto 0)));".format(w_dir - 1))
     lineas.append("      end if;")
     lineas.append("    end if;")
     lineas.append("  end process;")
-    lineas.append("end architecture rtl;")
+    lineas.append("end tabla;")
     with open(SALIDA, "w") as f:
         f.write("\n".join(lineas) + "\n")
 

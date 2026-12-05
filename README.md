@@ -1,132 +1,84 @@
-# Proyecto final · K-medoides en FPGA
+# Procesador K-medoides en VHDL (carta ASM)
 
-Laboratorio de Análisis y Diseño de Microprocesadores · Ingeniería Electrónica ·
-Universidad Distrital Francisco José de Caldas
+Proyecto final de Laboratorio de Análisis y Diseño de Microprocesadores (Universidad Distrital).
+El procesador lee m puntos de una ROM, los agrupa en k grupos con distancia Manhattan
+(K-medoides) y escribe los k centros en una RAM de salida. Una LCD 16x2 muestra el centro
+elegido con los interruptores y el número de ciclos.
 
-Procesador que lee m puntos de 2 a 10 dimensiones desde una ROM, los agrupa en k
-grupos (2 a 15) con el algoritmo K-medoides y distancia Manhattan, escribe un centro
-por posición en la RAM de salida y permite consultarlos en la LCD con los switches.
-Diseño con caja negra, caja gris (UC + CD) y carta ASM. El VHDL sintetizable usa
-solo `std_logic` y `std_logic_vector`: sin variables, constantes, subtipos,
-`integer`, funciones ni ciclos; `unsigned` solo dentro de las memorias y la
-aritmética con `std_logic_unsigned` ([`docs/04_reglas_vhdl.md`](docs/04_reglas_vhdl.md)).
+* Tarjeta: **Spartan-3A/3AN Starter Kit** (XC3S700A-4FG484, 50 MHz), ver `ug334 (2).pdf`.
+* Herramienta: ISE (XST). Simulación: ISim o GHDL.
+* Límites: 2 ≤ D ≤ 10 dimensiones, 2 ≤ k ≤ 15 grupos, k < m ≤ 1024 puntos, coordenadas de
+  10 bits en complemento a 2.
+* 5 memorias RAM bipuerto (máximo 10) y 5 sumadores/restadores (máximo 5).
+* Solo `std_logic` y `std_logic_vector`; sin variables, constantes, genéricos, `unsigned` ni
+  `signed`. El único tipo propio es el de los estados de la carta ASM, como en los ejemplos de clase.
 
-## Dos versiones del mismo procesador
+El informe completo (caja negra, caja gris, carta ASM, asignación de sumadores, prueba de
+escritorio, verificación, recursos, pasos en ISE y guía de sustentación) está en
+[`docs/informe.md`](docs/informe.md).
 
-| | `rtl/` (v3) | `alto_nivel/` (v4) |
-|---|---|---|
-| Estilo | Estructural: UC y camino de datos como entidades separadas, unidas por señales de control | Comportamental: la carta ASM estado por estado, con transferencias de registros |
-| Medoide | Cada candidato recorre a sus compañeros, con poda | Pares simétricos: cada distancia se calcula una vez y se suma a los dos costos |
-| RAM bipuerto (límite 10) | 4 | 4 |
-| Sumadores/restadores (límite 5) | 5 | 5 |
-| Bits de flip-flop (sin el banco C) | 427 | 523 |
-| Bits de memoria | 179 776 | 204 352 |
-| LUT estimadas en Spartan-3E (procesador) | 815 | 2 035 |
-| Slices estimados en Spartan-3E (procesador) | ≈ 428 | ≈ 1 038 |
+## Archivos
 
-Las dos tienen la misma entidad `k_medoides`, la misma interfaz y dan los mismos
-centros. Comparten memorias X y G, RAM de salida, periféricos, tarjeta y bancos de
-prueba.
+| Archivo | Contenido |
+|---|---|
+| `vhdl/kmedoides.vhd` | **Bloque 1**: procesador K-medoides (carta ASM y las 5 unidades funcionales) |
+| `vhdl/ram_x.vhd`, `ram_g.vhd`, `ram_l.vhd`, `banco_c.vhd` | memorias de trabajo (modelo de RAM de clase) |
+| `vhdl/ram_salida.vhd` | RAM de resultados: bus de datos bidireccional y bus de direcciones |
+| `vhdl/visualizador_lcd.vhd`, `ajuste_bcd.vhd` | **Bloque 2**: LCD 16x2 (bus de 8 bits) y conversión a decimal |
+| `vhdl/antirrebote.vhd` | antirrebote de los botones inicio y siguiente |
+| `vhdl/rom_datos.vhd` | ROM de prueba (generada; juego "separados": m = 64, D = 8, k = 4) |
+| `vhdl/top_kmedoides.vhd`, `kmedoides.ucf` | sistema completo y pines de la tarjeta |
+| `modelo/kmedoides_ref.py` | modelo de referencia en Python y formato de la ROM |
+| `modelo/generar_casos.py` | casos de prueba en `sim/casos/` (`--estres N` para casos extra) |
+| `modelo/generar_rom_vhdl.py` | regenera `vhdl/rom_datos.vhd` con otro juego o un CSV |
+| `sim/tb_kmedoides.vhd`, `sim/tb_sistema.vhd` | bancos de prueba del procesador y del sistema |
+| `sim/simular.sh`, `sim/revisar_reglas.py`, `sim/estimar_xilinx.sh` | simulación con GHDL, revisión de reglas, estimación de recursos |
 
-| Datos (m/D/k) | Diseño v2.0 (A+B) | v3 RTL | v4 alto nivel |
-|---|---:|---:|---:|
-| tablero (5/2/2) | 392 | 152 | 142 |
-| dispersos (64/10/6) | 81 339 | 41 823 | 31 348 |
-| 1024 puntos (1024/10/15) | 5 529 504 | 1 862 942 | 1 343 541 |
-| 1024 puntos (1024/4/8) | 5 154 191 | 1 127 460 | 726 642 |
+## Formato de la ROM y de la RAM de salida
 
-Ciclos de reloj desde que se habilita la lectura de la ROM hasta la última escritura
-en la RAM. v4 es más rápida en los 53 casos de prueba (en total, 71 % de los ciclos
-de v3) a cambio de 96 flip-flops y unos 24 Kbit de memoria más. En los 53 casos y en
-300 casos aleatorios adicionales los centros de ambas versiones coinciden con el
-modelo de referencia en Python.
+* ROM, palabra 0 (18 bits): `[17:14] = k`, `[13:10] = D`, `[9:0] = m` (m = 1024 se escribe 0).
+* ROM, palabras 1 … m·D: coordenadas en `[9:0]`, punto por punto.
+* RAM de salida: la coordenada r (1 … D) del centro j (0 … k−1) queda en la posición `{j, r}` = 16·j + r.
 
-**Cuál entregar.** El profesor ordena por slices y usa el tiempo solo para desempatar
-(clase del 23 de noviembre). En la estimación v4 ocupa unas 2,3 veces los slices de
-v3, así que conviene entregar **v3** y presentar v4 como alternativa más rápida,
-salvo que la síntesis de ISE dé slices parecidos. Detalle en
-[`docs/06_requisitos_clase.md`](docs/06_requisitos_clase.md).
+El formato de la cabecera es un supuesto (la guía no dice dónde va D ni cómo cabe m = 1024);
+si el del profesor es otro, solo cambia el estado `s_cab2`.
 
-* Requisitos de la guía y de la clase, recursos, prueba de escritorio y sustentación: [`docs/06_requisitos_clase.md`](docs/06_requisitos_clase.md).
-* Diseño v3 y qué cambia respecto al documento v2.0: [`docs/01_diseno.md`](docs/01_diseno.md).
-* Versión en alto nivel y cuál conviene entregar: [`docs/05_alto_nivel.md`](docs/05_alto_nivel.md).
+## Uso en la tarjeta
 
-## Estructura
+BTN_SOUTH = reset, BTN_NORTH = inicio, SW3 … SW0 = centro mostrado, BTN_EAST = coordenada
+siguiente. LED0 = final, LED1 = `hab_ram` (mientras cuenta T), LED2 = `leer_rom`, LED7 … LED4 = k.
 
 ```
-rtl/                    VHDL sintetizable
-  k_medoides.vhd        procesador (caja gris: UC + CD)
-  unidad_control.vhd    FSM de 15 estados + decisiones del motor de distancia
-  camino_datos.vhd      registros, 5 unidades aritméticas, memorias X, G, L y banco C
-  ram_x/ram_g/ram_l.vhd memorias X, G y L: RAM bipuerto con lectura síncrona
-  banco_c.vhd           banco de registros C (medoide de cada grupo), lectura asíncrona
-  ram_salida.vhd        RAM de resultados con bus bidireccional
-  rom_datos.vhd         ROM de prueba con los datos (generada)
-  presentacion.vhd      texto de la LCD: centro elegido y T
-  bcd_secuencial.vhd    binario a decimal sin sumadores (usa ajuste_bcd.vhd)
-  lcd_hd44780.vhd       controlador de la LCD 16x2
-  hex7seg.vhd           displays de 7 segmentos
-  top_de2_115.vhd       nivel superior para la DE2-115
-alto_nivel/             versión en alto nivel (usa el resto de rtl/)
-  k_medoides.vhd        procesador descrito como la carta ASM (16 estados)
-  ram_lc.vhd            lista L de 1024 x 34: índice y costo de cada miembro
-sim/
-  tb_k_medoides.vhd     banco de pruebas del procesador contra el modelo
-  tb_sistema.vhd        tarjeta completa con un modelo de la LCD
-  simular.sh            revisa las reglas, compila con GHDL y corre todos los casos
-                        (DISENO=alto_nivel para la versión en alto nivel)
-  revisar_reglas.py     comprueba las reglas de codificación sobre rtl/ y alto_nivel/
-  estimar_xilinx.sh     estimación de LUT, FF, BRAM y slices para Xilinx (GHDL + Yosys)
-  casos/                ROM y resultados esperados de cada caso (generados)
-modelo/
-  kmedoides_ref.py      modelo de referencia, formato de ROM, juegos de datos
-  generar_casos.py      escribe sim/casos/
-  generar_rom_vhdl.py   escribe rtl/rom_datos.vhd para la tarjeta
-  comparar_ciclos.py    ciclos de v2.0 (su modelo) frente a v3 y v4 (simulación)
-quartus/                proyecto de Quartus para la DE2-115, versión RTL
-quartus_alto_nivel/     proyecto de Quartus para la DE2-115, versión en alto nivel
-docs/
-  01_diseno.md          documento de diseño: caja negra y gris, algoritmo, ASM, recursos
-  02_verificacion.md    método de prueba y resultados
-  03_tarjeta.md         compilación, programación y uso en la DE2-115
-  04_reglas_vhdl.md     cómo cumple el VHDL las reglas del curso
-  05_alto_nivel.md      versión en alto nivel: algoritmo, ASM, unidades, comparación
-  06_requisitos_clase.md requisitos de la guía y de la clase, recursos en ISE, sustentación
-  07_ise.md             archivos de cada versión para ISE, simulación y síntesis
+C00 x01 = -399
+T=000013473
 ```
 
-## Uso rápido
+## Resultados
 
-Simulación (GHDL 3 o posterior y Python 3):
+Todos los casos coinciden con el modelo de referencia: 53 casos con ROM síncrona, 4 con ROM
+combinacional, 300 de estrés y la prueba del sistema con la LCD.
 
-```bash
-./sim/simular.sh                        # versión RTL, todos los casos (unos 2 minutos)
-DISENO=alto_nivel ./sim/simular.sh      # versión en alto nivel
-./sim/simular.sh tablero                # un caso
-python3 modelo/comparar_ciclos.py       # tabla de ciclos v2.0 / v3 / v4
+| Caso | m | D | k | T (ciclos) |
+|---|---|---|---|---|
+| tablero | 5 | 2 | 2 | 224 |
+| separados | 64 | 8 | 4 | 13 473 |
+| dispersos | 64 | 10 | 6 | 46 985 |
+| grande_agrupado | 1024 | 4 | 8 | 1 162 226 |
+| grande_aleatorio | 1024 | 10 | 15 | 1 929 818 |
+
+Recursos estimados con Yosys para Spartan-3A (referencia; el dato oficial es el de ISE):
+procesador ≈ 614 LUT, 205 flip-flops, 12 RAMB16 (≈ 317 slices); sistema completo ≈ 935 LUT,
+332 flip-flops, 14 RAMB16 (≈ 478 slices de 5 888).
+
+## Simular con GHDL
+
+```
+python3 modelo/generar_casos.py            # casos en sim/casos/
+./sim/simular.sh                           # reglas, 53 casos, ROM combinacional y sistema
+./sim/simular.sh tablero dispersos         # solo algunos casos
+python3 modelo/generar_casos.py --estres 300 && CARPETA=casos_estres ./sim/simular.sh
+./sim/estimar_xilinx.sh                    # estimación de recursos (requiere Yosys)
 ```
 
-En ISim, ModelSim o Questa: compilar `rtl/*.vhd` en el orden de `sim/simular.sh` y
-los bancos de prueba (todo es VHDL-93), y ejecutar `tb_k_medoides` con los genéricos
-`CASO=tablero` y `CARPETA=<ruta a sim/casos>`.
-
-Tarjeta: abrir `quartus/kmedoides.qpf` (RTL) o `quartus_alto_nivel/kmedoides.qpf`
-(alto nivel), compilar y programar. KEY[0] = reset,
-KEY[1] = Inicio, SW[3:0] = grupo, SW[6:4] = página de coordenadas. La LCD muestra
-`C03 x0 -512 +511` en la línea 1 y `T=0001862942` en la línea 2.
-Detalle en [`docs/03_tarjeta.md`](docs/03_tarjeta.md).
-
-## Supuestos que conviene confirmar con el docente
-
-La lista completa de preguntas está en `docs/06_requisitos_clase.md` §10.
-
-1. **Cabecera de la ROM** (palabras de 18 bits): `[17:14] = k−1`, `[13:10] = D−1`,
-   `[9:0] = m−1`. La guía da 4 bits para k y 7 para el número de datos, pero admite
-   m = 1024 y no dice dónde va D. Cambiarlo afecta solo a la carga de la cabecera
-   en el procesador (estado CAB) y a `kmedoides_ref.py`.
-2. **RAM de salida:** k posiciones de 100 bits, un centro completo por posición
-   (coordenada r en los bits `[10r+9:10r]`), como indica "l posiciones" en la guía.
-3. **Tope de rondas:** 255 (literal `"11111110"` en la comparación `ronda_ult`), solo como seguridad.
-4. **Comparador:** en v3 se cuenta como una de las 5 unidades aritméticas; en v4 la
-   comparación la hace un sumador (acarreo de A + ~B + 1), así que son 5 sumadores
-   en cualquier interpretación.
+GHDL se usa con `--std=93 -fsynopsys -fexplicit` (las mismas bibliotecas `std_logic_arith` y
+`std_logic_unsigned` de ISE).

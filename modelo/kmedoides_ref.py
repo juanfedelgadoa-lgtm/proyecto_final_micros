@@ -7,13 +7,17 @@ Implementa el algoritmo de la guía con las reglas de desempate del diseño:
 * Medoide: primero se evalúa el centro anterior si sigue en el grupo; después
   los demás miembros en orden ascendente; solo una mejora estricta cambia el
   ganador. Grupo vacío -> se conserva el centro anterior.
-* Parada: si al menos un punto cambia de grupo se repite el paso 4. Además, si
-  tras la primera reasignación un recálculo no mueve ningún centro, el paso 5
-  repetiría las mismas etiquetas y se sale directamente (mismo resultado).
+* Parada: cada fase (recálculo de centros o reasignación) que no cambia nada
+  termina el algoritmo. Si un recálculo no mueve ningún centro, la
+  reasignación siguiente daría las mismas etiquetas; si una reasignación no
+  cambia ninguna etiqueta, el recálculo daría los mismos centros.
+  No hay tope de rondas: cada centro que cambia baja estrictamente el costo
+  total (el centro anterior gana los empates), así que el ciclo termina.
 
 También define el formato de la ROM usado por el hardware:
 
-  palabra 0 (cabecera, 18 bits): [17:14] = k-1, [13:10] = D-1, [9:0] = m-1
+  palabra 0 (cabecera, 18 bits): [17:14] = k, [13:10] = D, [9:0] = m
+                                 (valores literales; m = 1024 se escribe 0)
   palabras 1..m*D (datos)      : [9:0]  = coordenada en complemento a 2,
                                  punto por punto, coordenada por coordenada.
 """
@@ -26,7 +30,6 @@ from typing import List, Sequence, Tuple
 Punto = Tuple[int, ...]
 
 ANCHO_ROM = 18
-RONDAS_MAX = 255          # tope de rondas del hardware (RONDA_ULTIMA en kmed_pkg.vhd)
 
 
 # --------------------------------------------------------------------------- algoritmo
@@ -57,23 +60,19 @@ def medoide(X, G, j, ant) -> int:
 def kmedoides(X: Sequence[Punto], k: int):
     """Devuelve (C, G, rondas): índices de los medoides, etiquetas y rondas."""
     m = len(X)
-    C = list(range(k))
-    G = list(range(k)) + [cercano(X, i, C) for i in range(k, m)]
-    primera = True
+    C = list(range(k))                                            # paso 1: semillas
+    G = list(range(k)) + [cercano(X, i, C) for i in range(k, m)]  # paso 2
     rondas = 0
     while True:
-        nuevo = [medoide(X, G, j, C[j]) for j in range(k)]
-        mov = nuevo != C
-        C = nuevo
+        nuevo = [medoide(X, G, j, C[j]) for j in range(k)]       # paso 3
         rondas += 1
-        if (not primera and not mov) or rondas == RONDAS_MAX:
+        if nuevo == C:
             break
-        primera = False
-        G2 = [cercano(X, i, C) for i in range(m)]
-        cambio = G2 != G
+        C = nuevo
+        G2 = [cercano(X, i, C) for i in range(m)]                 # paso 4
+        if G2 == G:
+            break
         G = G2
-        if not cambio:
-            break
     return C, G, rondas
 
 
@@ -102,7 +101,7 @@ def de_c2(u: int, bits: int = 10) -> int:
 def codificar_rom(X: Sequence[Punto], k: int) -> List[int]:
     validar(X, k)
     m, D = len(X), len(X[0])
-    cab = ((k - 1) << 14) | ((D - 1) << 10) | (m - 1)
+    cab = (k << 14) | (D << 10) | (m % 1024)
     palabras = [cab]
     for p in X:
         palabras.extend(a_c2(v) for v in p)

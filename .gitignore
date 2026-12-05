@@ -1,33 +1,27 @@
 # Simulación
 sim/trabajo/
+sim/trabajo_s/
 sim/casos_estres/
 sim/casos/resultados.txt
 *.cf
 *.ghw
 *.vcd
 
-# Quartus
-quartus/db/
-quartus/incremental_db/
-quartus/output_files/
-quartus/simulation/
-quartus/greybox_tmp/
-quartus/*.qws
-quartus/*.rpt
-quartus/*.summary
-quartus/*.smsg
-quartus/*.done
-quartus/*.jdi
-quartus/*.pin
-quartus/*.sld
-quartus/*.qdf
-quartus/c5_pin_model_dump.txt
+# ISE (si se crea el proyecto dentro del repositorio)
+ise/
+*.xise
+*.ncd
+*.bit
+*.ngc
+*.ngd
+*.pcf
+*.twr
+*.syr
+xst/
+_xmsgs/
+iseconfig/
+isim/
 
 # Python
 __pycache__/
 *.pyc
-sim/casos/resultados_*.txt
-quartus_alto_nivel/db/
-quartus_alto_nivel/incremental_db/
-quartus_alto_nivel/output_files/
-quartus_alto_nivel/*.qws
