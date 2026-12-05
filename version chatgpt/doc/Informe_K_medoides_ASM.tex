@@ -1,0 +1,307 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\pdfmapfile{+lm.map}
+\usepackage[margin=0.8in,headsep=9pt,footskip=22pt]{geometry}
+\usepackage{amsmath,amssymb,booktabs,tabularx,array,graphicx,xcolor,fancyhdr}
+\usepackage[colorlinks=true,urlcolor=blue!60!black,linkcolor=blue!60!black]{hyperref}
+\usepackage{microtype}
+\renewcommand{\arraystretch}{1.2}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\setlength{\headheight}{13pt}
+\setcounter{secnumdepth}{0}
+\definecolor{azul}{HTML}{173754}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{azul} Universidad Distrital Francisco José de Caldas}
+\fancyhead[R]{\footnotesize\color{azul} Análisis y Diseño de Microprocesadores}
+\fancyfoot[L]{\footnotesize Procesador K-medoides}
+\fancyfoot[R]{\footnotesize\thepage}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\s}[1]{\texttt{#1}}
+\newcommand{\fig}[3]{\begin{center}\includegraphics[width=#1,height=#2,keepaspectratio]{figuras/#3.pdf}\end{center}}
+\input{resultados.tex}
+
+\begin{document}
+{\color{azul}\LARGE\bfseries Procesador K-medoides en VHDL\par}
+{\large Modelado ASM y visualización en LCD\par}
+{\small Juan Felipe Delgado Arciniegas · Proyecto final de Ingeniería Electrónica\par}
+
+\section{Alcance y caja negra}
+El circuito clasifica un conjunto de $m$ puntos en $k$ grupos usando distancia Manhattan. Admite
+$2\leq D\leq10$, $2\leq k\leq15$ y $k<m\leq1024$. Cada coordenada ocupa diez bits en
+complemento a dos. Al finalizar, los switches direccionan la RAM de salida y la LCD presenta las
+coordenadas del medoide y el conteo de ciclos.
+
+\fig{\linewidth}{1.75in}{caja_negra}
+
+\begin{tabularx}{\linewidth}{@{}p{1.3in}YY@{}}
+\toprule
+Interfaz & Entradas & Salidas \tabularnewline
+\midrule
+ROM & Dirección \s{x} (14 bits), habilitación de lectura y reloj & Palabra \s{y} (11 bits) \tabularnewline
+Procesador & \s{y}, inicio, reinicio, grupo y $D-1$ para el formato ordinario & \s{x}, habilitadores, palabra de centro, estado y $T$ \tabularnewline
+Visualizador & Palabra del centro (100 bits), $T$ (32 bits), grupo, estado y botón de modo & \s{E}, \s{RS} y cuatro bits de datos \tabularnewline
+\bottomrule
+\end{tabularx}
+
+\subsection*{Entrada y salida de memoria}
+\begin{tabularx}{\linewidth}{@{}p{1.3in}YY@{}}
+\toprule
+Posición & Formato ordinario de la guía & Extensión implementada \tabularnewline
+\midrule
+0 & Cuatro bits de $k$ y siete de $m$ & Cuatro bits de $k$ y siete ceros \tabularnewline
+1 & Primera coordenada del punto 0 & Un cero y diez bits de $m-1$ \tabularnewline
+2 & Segunda coordenada del punto 0 & Siete ceros y cuatro bits de $D-1$ \tabularnewline
+Datos & Desde la posición 1. $D-1$ llega por \s{d\_menos1}. & Desde la posición 3. Las coordenadas mantienen el mismo orden. \tabularnewline
+\bottomrule
+\end{tabularx}
+
+En ambos formatos se copia \s{y[9:0]}. Como la guía asigna siete bits a $m$ y deja $D$
+fuera de la cabecera, el valor reservado $m=0$ introduce las dos palabras de extensión.
+La aplicación a la ROM común para esos casos depende del formato que entregue el profesor.
+La ROM suministrada usa el formato ordinario con $D=2$. El generador CSV usa el extendido.
+
+La RAM de salida tiene una dirección por grupo. $x_1$ queda en los bits $[9:0]$ y $x_{10}$
+en $[99:90]$. Las posiciones sobrantes de cada palabra se rellenan con cero. El bus del
+procesador entrega la palabra durante la escritura y conduce la lectura cuando el grupo solicitado
+es válido y \s{final} está en alto.
+
+\newpage
+\section{Caja gris y unidades funcionales}
+\fig{\linewidth}{2.7in}{caja_gris}
+
+\begin{tabularx}{\linewidth}{@{}p{0.9in}p{1.0in}p{1.35in}Y@{}}
+\toprule
+Memoria & Capacidad & Puertos & Contenido \tabularnewline
+\midrule
+X8 & $8192\times10$ & Dos lecturas registradas. A escribe durante la carga. & Ocho primeras coordenadas por punto \tabularnewline
+X2 & $2048\times10$ & Dos lecturas registradas. A escribe durante la carga. & Coordenadas novena y décima \tabularnewline
+G & $1024\times15$ & Lectura registrada y escritura con direcciones separadas & Cuatro bits de etiqueta y un enlace de once bits \tabularnewline
+C & $16\times10$ & Lectura asíncrona y escritura al reloj & Índice de cada medoide \tabularnewline
+H & $16\times10$ & Lectura asíncrona y escritura al reloj & Índice del primer miembro de cada grupo \tabularnewline
+Salida & $16\times100$ & Una dirección, escritura al reloj, lectura asíncrona & Coordenadas de los $k$ centros \tabularnewline
+\bottomrule
+\end{tabularx}
+
+El puerto de etiquetas guarda \s{grupo, válido, siguiente}. El bit válido del enlace distingue
+un final de lista del índice 0, que corresponde a un punto real. El ASM mantiene aparte los bits
+válidos de las cabezas. Para una coordenada numerada $r$ desde 0, cada puerto de puntos concatena
+$r[2:0]$ con $i[9:0]$ en X8 y $r[0]$ con $i[9:0]$ en X2. X8 y X2 almacenan exactamente
+$1024\cdot10$ coordenadas y reutilizan su par de puertos tanto para asignación como para recálculo.
+
+\subsection*{Aritmética compartida}
+\begin{tabularx}{\linewidth}{@{}p{0.55in}p{0.72in}Y@{}}
+\toprule
+Unidad & Ancho & Transferencias \tabularnewline
+\midrule
+A1 & 11 bits & Resta las dos coordenadas previamente extendidas con su signo. \tabularnewline
+A2 & 25 bits & Suma la magnitud al costo acumulado. Durante la carga incrementa la dirección \s{x}. \tabularnewline
+A3 & 14 bits & Actualiza los índices de recorrido, las rondas y el dato $m-1$ del encabezado ordinario. \tabularnewline
+A4 & 32 bits & Incrementa $T$ con la habilitación general de escritura activa. \tabularnewline
+A5 & 26 bits & Comparte el temporizador, los recorridos y la magnitud de la coordenada para la LCD. \tabularnewline
+\bottomrule
+\end{tabularx}
+
+El intervalo de la resta es $[-1023,1023]$. Con $s$ igual al bit de signo y $b$ igual a los diez
+bits bajos de la resta, $|\Delta|=(b\oplus\{10s\})+s$. A2 absorbe ese acarreo junto con la
+acumulación. El costo máximo de un candidato es $1023\cdot10\cdot1023=10\,465\,290$,
+que cabe en 24 bits. Los vectores de direcciones, costos y ciclos representan magnitudes
+no negativas. La representación signada se aplica a las coordenadas y a su diferencia.
+
+\newpage
+\section{ASM de carga y asignación}
+
+Los estados y registros del procesador se describen con un \s{case} al flanco de reloj. Las
+tablas de selección y la aritmética concurrente expresan los multiplexores y operadores de la
+caja gris. Los estados están codificados en cinco bits. El RTL usa \s{std\_logic} y
+\s{std\_logic\_vector}. La conversión a índice de arreglo solo aparece dentro de las memorias.
+
+\begin{tabularx}{\linewidth}{@{}p{1.65in}Y@{}}
+\toprule
+Estado ASM & Operación y avance \tabularnewline
+\midrule
+\s{S\_REPOSO}, \s{S\_ROM0} & Esperar inicio y solicitar la posición 0. Empieza la medición de $T$. \tabularnewline
+\s{S\_CAB} & Decodificar $k$ y el formato. Usar $m$ y $D$ ordinarios o pasar a leer la extensión. \tabularnewline
+\s{S\_EXT\_M}, \s{S\_EXT\_D} & Validar $m$ y $D$ de la extensión. Una inconsistencia lleva a \s{S\_ERROR}. \tabularnewline
+\s{S\_CARGA} & Escribir una coordenada por flanco. En $r=0$ sembrar C con los primeros $k$ índices.
+Con el último punto queda habilitada la asignación. \tabularnewline
+\bottomrule
+\end{tabularx}
+
+Con la ROM registrada, la coordenada solicitada en un flanco queda disponible para el flanco
+siguiente. Con la ROM combinacional, el procesador registra \s{y} para mantener el mismo
+calendario. La dirección \s{x} avanza una posición por flanco durante la carga.
+
+\fig{\linewidth}{3.0in}{asignacion}
+
+\begin{tabularx}{\linewidth}{@{}p{1.15in}Y@{}}
+\toprule
+Estado ASM & Operación y avance \tabularnewline
+\midrule
+\s{A\_INICIA} & Limpiar las cabezas válidas y comenzar en $i=m-1$. \tabularnewline
+\s{A\_LEE} & Reservar las semillas en la primera pasada. Si $i=C[h]$, la distancia es cero. En los demás casos, solicitar la primera pareja de coordenadas. \tabularnewline
+\s{A\_DIST} & Emitir las coordenadas restantes y acumular. Recorrer los centros en orden ascendente. Una mejora estricta cambia el ganador. \tabularnewline
+\s{A\_FILIA} & Escribir la etiqueta y el enlace anterior de cabeza en G. Actualizar H y marcar ambos grupos si cambió la etiqueta. \tabularnewline
+\s{A\_EVALUA} & Si las etiquetas de una reasignación coinciden, entregar. Si se agotaron las rondas, marcar límite y entregar. En otro caso, recalcular. \tabularnewline
+\bottomrule
+\end{tabularx}
+
+La distancia es $d_M(i,j)=\sum_{r=1}^D|x_{ir}-x_{jr}|$. Comparar centros en orden
+ascendente y actualizar únicamente por mejora estricta resuelve un empate a favor del menor
+índice. Al insertar puntos de mayor a menor, las listas de cada grupo quedan en orden ascendente.
+
+\newpage
+\section{ASM de recálculo y entrega}
+
+\fig{\linewidth}{3.1in}{medoide}
+
+\begin{tabularx}{\linewidth}{@{}p{1.35in}Y@{}}
+\toprule
+Estado ASM & Operación y avance \tabularnewline
+\midrule
+\s{M\_GRUPO} & Seleccionar el grupo $j$. Mantener C si la lista está vacía o la membresía se mantuvo. \tabularnewline
+\s{M\_PIDE}, \s{M\_CAND} & Leer G del candidato $p$, verificar que corresponda al grupo y guardar el primer compañero distinto de $p$. \tabularnewline
+\s{M\_ARRANCA}, \s{M\_DIST} & Comparar $p$ con cada compañero $q$ y acumular todas sus distancias. Al terminar las dimensiones de un compañero, emitir el siguiente. \tabularnewline
+\s{M\_MEJOR}, \s{M\_AVANZA} & Registrar el menor costo completo. Seguir la lista de candidatos si es preciso. \tabularnewline
+\s{M\_PUBLICA} & Escribir el índice del medoide si cambió. Al terminar los grupos, reasignar. Si ya hubo una reasignación y ningún centro se movió, entregar. \tabularnewline
+\s{O\_LEE0}, \s{O\_LEE}, \s{O\_ULTIMA} & Leer de $x_D$ a $x_1$ y ensamblar la palabra de 100 bits por desplazamientos de diez bits. \tabularnewline
+\s{O\_ESCRIBE}, \s{S\_FINAL} & Emitir un pulso de escritura por grupo. En el último pulso se cuenta el último ciclo de $T$ y se habilita la consulta. \tabularnewline
+\bottomrule
+\end{tabularx}
+
+\subsection*{Trabajo que se evita}
+\begin{itemize}\setlength{\itemsep}{1pt}
+\item Cada lista solo contiene los miembros de su grupo. El acumulador se reutiliza para un
+candidato a la vez. Si su costo parcial alcanza el mejor costo, ninguna coordenada pendiente
+puede mejorarlo.
+\item La lectura de ambas coordenadas y la resta se solapan. En $M\_DIST$, con $D\geq2$,
+leer el enlace en la primera coordenada del compañero permite conocer al siguiente antes de
+terminar el actual. Al podar se invalidan las lecturas en curso mediante las marcas de validez.
+\item Si la membresía de un grupo quedó igual, el medoide previo sigue siendo óptimo. Si los
+centros permanecen iguales después de una reasignación, repetir esa asignación daría las
+mismas etiquetas.
+\end{itemize}
+
+Para el costo empatado se conserva el centro previo si pertenece al grupo y es óptimo. En
+los demás empates se toma el candidato de menor índice. La cota de seguridad es de
+255 recálculos por defecto. El indicador \s{limite} diferencia la entrega por cota de la
+entrega por convergencia.
+
+\newpage
+\section{Visualización y prueba de escritorio}
+
+\subsection*{ASM de la LCD}
+El bloque recibe el centro completo y selecciona su coordenada con un multiplexor de
+diez entradas. Registra el signo y pasa a decimal la magnitud con corrección BCD por
+desplazamiento. La misma carta usa 32 bits de entrada para convertir el conteo de ciclos.
+La posición del grupo va de 0 a $k-1$. La dimensión que aparece en pantalla va de 1 a $D$.
+
+\begin{tabularx}{\linewidth}{@{}p{2.03in}Y@{}}
+\toprule
+Estados & Función \tabularnewline
+\midrule
+\s{L\_ENCENDER}, \s{L\_CONFIG}, \s{L\_SIG\_CONF} & Esperar 50 ms. Emitir $3,3,3,2$ y luego las órdenes \s{28h}, \s{06h}, \s{0Ch} y \s{01h}. \tabularnewline
+\s{L\_VISTA}, \s{L\_VALOR} & Capturar modo, grupo, signo y valor binario. \tabularnewline
+\s{L\_AJUSTA}, \s{L\_DESPLAZA} & Corregir con una tabla BCD un dígito por ciclo y desplazar un bit. \tabularnewline
+\s{L\_DIRECCION}, \s{L\_CARACTER}, \s{L\_SIG\_COL} & Elegir el renglón y enviar cada carácter a la LCD. \tabularnewline
+\s{L\_PRE}, \s{L\_ALTO}, \s{L\_BAJO}, \s{L\_ESPERA} & Preparar datos, pulsar $E$ y aguardar. Enviar el nibble alto antes del bajo. \tabularnewline
+\s{L\_PAGINA}, \s{L\_OTRA\_DIM} & Esperar hasta 750 ms y avanzar de dimensión. Un cambio de grupo o modo adelanta la actualización. \tabularnewline
+\bottomrule
+\end{tabularx}
+
+El temporizador genera $1\,\mu$s de establecimiento, pulso y retención por nibble,
+$60\,\mu$s por orden ordinaria y $2$ ms después del borrado. Se utiliza la interfaz de
+cuatro bits de la UG334. Los bits \s{DB3:0} van en alto y \s{RW} va en bajo.
+\s{BTN\_NORTH} muestra $T$ mientras está pulsado. El cambio de pantalla ocurre después
+de completar el envío del cuadro actual.
+
+\subsection*{Cinco puntos sobre el primer eje}
+La ROM de demostración contiene $(0,0),(2,0),(4,0),(5,0),(6,0)$ con $k=2$. Las semillas
+son $(0,0)$ y $(2,0)$. Como la segunda coordenada de todos es cero, la tabla muestra sus
+primeras coordenadas para abreviar.
+
+\begin{tabularx}{\linewidth}{@{}p{1.22in}p{1.15in}p{1.28in}Y@{}}
+\toprule
+Pasada & Miembros G0 & Miembros G1 & Operación \tabularnewline
+\midrule
+Asignación inicial & $0$ & $2,4,5,6$ & Centros $0$ y $2$. \tabularnewline
+Recálculo 1 & $0$ & $2,4,5,6$ & Costos en G1 de $9,5,5,7$. Se elige $4$. \tabularnewline
+Reasignación 1 & $0,2$ & $4,5,6$ & El punto $2$ empata a distancia $2$. Pasa a G0. \tabularnewline
+Recálculo 2 & $0,2$ & $4,5,6$ & G0 retiene $0$. En G1 los costos son $3,2,3$ y gana $5$. \tabularnewline
+Reasignación 2 & $0,2$ & $4,5,6$ & Las etiquetas coinciden. Salida $(0,0)$ y $(5,0)$. \tabularnewline
+\bottomrule
+\end{tabularx}
+
+El banco de tarjeta decodificó \s{X = +000} para G0 y \s{X = +005} para G1 en la
+primera dimensión. La LCD mostró \s{0000000228} en el modo de tiempo.
+Los 228 ciclos equivalen a $4{,}56\,\mu$s con período de 20 ns.
+
+\fig{\linewidth}{1.32in}{temporizacion}
+
+\newpage
+\section{Verificación y puesta en marcha}
+
+\subsection*{Pruebas reproducibles}
+Se probaron 115 juegos por modalidad de ROM con GHDL. Cada banco comparó los centros y el
+orden de escritura con la referencia de software y verificó $T$ con un contador independiente.
+También se probaron tres cabeceras inválidas, el tope de una ronda y una ROM generada de
+1024 puntos. El banco de LCD reconstruyó las dos líneas a partir de los pines. Verificó diez
+dimensiones, coordenadas negativas y positivas, selecciones inválidas, el valor decimal
+de 32 bits $4\,294\,967\,295$ y los tiempos de inicialización y transferencia a 50 MHz.
+
+\begin{tabularx}{\linewidth}{@{}Yrrr@{}}
+\toprule
+Caso & Puntos, $D$, $k$ & Ciclos & Tiempo a 50 MHz \tabularnewline
+\midrule
+Tablero & $5,2,2$ & 228 & $4{,}56\,\mu$s \tabularnewline
+Extremos signados & $5,2,2$ & 140 & $2{,}80\,\mu$s \tabularnewline
+Diez dimensiones & $7,10,3$ & 629 & $12{,}58\,\mu$s \tabularnewline
+Grupos separados & $64,8,4$ & $11\,738$ & $234{,}76\,\mu$s \tabularnewline
+Datos dispersos & $64,10,6$ & $41\,824$ & $836{,}48\,\mu$s \tabularnewline
+Costo superior a $2^{23}$ & $1024,10,2$ & $95\,154$ & $1{,}903$ ms \tabularnewline
+Máximo de puntos, dimensiones y grupos & $1024,10,15$ & $890\,902$ & $17{,}818$ ms \tabularnewline
+\bottomrule
+\end{tabularx}
+
+La medición inicia con la solicitud de \s{x=0} y termina al escribir el último centro. La
+visualización sucede después de la medición. Como cota conservadora, una asignación requiere
+a lo sumo $m[k(D+2)+1]+2$ ciclos. Un recálculo está acotado por
+$Dm(m-1)+6m+5k$. Aun con 255 recálculos, su reasignación y la carga y salida de datos,
+la cota total es inferior a $2{,}73\cdot10^9$ ciclos. $T$ de 32 bits cubre esa cota.
+
+\subsection*{Mapeo estimado para Spartan-3A}
+\begin{tabularx}{\linewidth}{@{}Yrrrr@{}}
+\toprule
+Diseño & LUT lógicas & FF & RAMB16 de trabajo & RAMB16 de ROM \tabularnewline
+\midrule
+Núcleo con ROM combinacional externa & \lutNucleo & \ffNucleo & 8 & 0 \tabularnewline
+Tarjeta, ROM de demostración & \lutDemo & \ffDemo & 8 & 0 \tabularnewline
+Tarjeta, ROM de 1024 puntos y 10 dimensiones & \lutGrande & \ffGrande & 8 & 7 \tabularnewline
+\bottomrule
+\end{tabularx}
+
+La estimación con GHDL y Yosys separa las LUT lógicas de las celdas LUTRAM. En cada
+configuración se infirieron cinco bloques de RAM para X8, dos para X2 y uno para G. C y H
+usan diez celdas \s{RAM16X1D} cada una. La RAM de salida utiliza cien \s{RAM16X1S}.
+Hay cinco bancos lógicos de trabajo y una RAM de salida con un puerto de dirección.
+El netlist anterior al mapeo muestra tres sumas y una resta en el núcleo y una suma en la LCD.
+La ROM de mayor tamaño separa las posiciones 0--8191, 8192--10239 y las tres palabras
+finales en bancos de lectura registrada. Su undécimo bit solo se necesita en la cabecera.
+
+Para ponerlo en marcha, agregar los fuentes de \s{ise/fuentes.txt} y el UCF a ISE. Elegir
+el XC3S700A o XC3S700AN FGG484 y el grado de velocidad impreso en el dispositivo.
+Ejecutar XST, revisar \emph{View RTL Schematic}, implementar y comprobar los 20 ns
+en el informe de temporización. Quedan pendientes la cifra de slices de ISE, la verificación
+de temporización tras el ruteo y la prueba en la placa.
+
+{\footnotesize
+Material de referencia. Guía \emph{Proyecto final: Implementación del algoritmo K-medoides},
+explicaciones de clase y ejemplos ASM y RAM del curso. AMD/Xilinx,
+\href{https://docs.amd.com/api/khub/documents/pRTmYYGHuaCy3junh3EWCQ/content}{UG334},
+capítulos 2, 3 y 5, y
+\href{https://docs.amd.com/api/khub/documents/TRSkTbERlQzP8~B_44CW7A/content}{UG627},
+capítulo 3.\par}
+\end{document}

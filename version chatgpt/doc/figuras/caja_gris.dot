@@ -1,0 +1,21 @@
+digraph {
+  graph [rankdir=LR, bgcolor="transparent", nodesep=0.27, ranksep=0.48, pad=0.08]
+  node [shape=box, style="rounded,filled", fillcolor="#edf2f7", color="#34485e", fontname="Helvetica", fontsize=13, margin="0.10,0.09"]
+  edge [fontname="Helvetica", fontsize=10, color="#34485e", arrowsize=0.65]
+  UC [label="Control ASM\nEstado, i, h, j, r", fillcolor="#d6e5f3"]
+  G [label="C, H y G\nÍndices y enlaces"]
+  X [label="Banco X8 + X2\nDos lecturas"]
+  A1 [label="A1 y registro E1\nResta, signo y XOR"]
+  A2 [label="A2\nAcumular"]
+  Min [label="Registros y comparador\nAcumulado y mejor"]
+  Sal [label="Palabra y RAM\nde salida"]
+  G -> UC [label="índices"]
+  UC -> X [label="direcciones"]
+  X -> A1 [label="xa, xb"]
+  A1 -> A2 [label="magnitud"]
+  A2 -> Min [label="suma"]
+  Min -> UC [label="poda, mínimo", constraint=false]
+  X -> Sal [label="coordenadas del ganador"]
+  UC -> Sal [label="escritura", constraint=false]
+  {rank=same; Sal; A2}
+}

@@ -1,0 +1,84 @@
+# Procesador K-medoides en VHDL (carta ASM)
+
+Proyecto final de Laboratorio de Análisis y Diseño de Microprocesadores (Universidad Distrital).
+El procesador lee m puntos de una ROM, los agrupa en k grupos con distancia Manhattan
+(K-medoides) y escribe los k centros en una RAM de salida. Una LCD 16x2 muestra el centro
+elegido con los interruptores y el número de ciclos.
+
+* Tarjeta: **Spartan-3A/3AN Starter Kit** (XC3S700A-4FG484, 50 MHz), ver `ug334 (2).pdf`.
+* Herramienta: ISE (XST). Simulación: ISim o GHDL.
+* Límites: 2 ≤ D ≤ 10 dimensiones, 2 ≤ k ≤ 15 grupos, k < m ≤ 1024 puntos, coordenadas de
+  10 bits en complemento a 2.
+* 5 memorias RAM bipuerto (máximo 10) y 5 sumadores/restadores (máximo 5).
+* Solo `std_logic` y `std_logic_vector`; sin variables, constantes, genéricos, `unsigned` ni
+  `signed`. El único tipo propio es el de los estados de la carta ASM, como en los ejemplos de clase.
+
+El informe completo (caja negra, caja gris, carta ASM, asignación de sumadores, prueba de
+escritorio, verificación, recursos, pasos en ISE y guía de sustentación) está en
+[`docs/informe.md`](docs/informe.md).
+
+## Archivos
+
+| Archivo | Contenido |
+|---|---|
+| `vhdl/kmedoides.vhd` | **Bloque 1**: procesador K-medoides (carta ASM y las 5 unidades funcionales) |
+| `vhdl/ram_x.vhd`, `ram_g.vhd`, `ram_l.vhd`, `banco_c.vhd` | memorias de trabajo (modelo de RAM de clase) |
+| `vhdl/ram_salida.vhd` | RAM de resultados: bus de datos bidireccional y bus de direcciones |
+| `vhdl/visualizador_lcd.vhd`, `ajuste_bcd.vhd` | **Bloque 2**: LCD 16x2 (bus de 8 bits) y conversión a decimal |
+| `vhdl/antirrebote.vhd` | antirrebote de los botones inicio y siguiente |
+| `vhdl/rom_datos.vhd` | ROM de prueba (generada; juego "separados": m = 64, D = 8, k = 4) |
+| `vhdl/top_kmedoides.vhd`, `kmedoides.ucf` | sistema completo y pines de la tarjeta |
+| `modelo/kmedoides_ref.py` | modelo de referencia en Python y formato de la ROM |
+| `modelo/generar_casos.py` | casos de prueba en `sim/casos/` (`--estres N` para casos extra) |
+| `modelo/generar_rom_vhdl.py` | regenera `vhdl/rom_datos.vhd` con otro juego o un CSV |
+| `sim/tb_kmedoides.vhd`, `sim/tb_sistema.vhd` | bancos de prueba del procesador y del sistema |
+| `sim/simular.sh`, `sim/revisar_reglas.py`, `sim/estimar_xilinx.sh` | simulación con GHDL, revisión de reglas, estimación de recursos |
+
+## Formato de la ROM y de la RAM de salida
+
+* ROM, palabra 0 (18 bits): `[17:14] = k`, `[13:10] = D`, `[9:0] = m` (m = 1024 se escribe 0).
+* ROM, palabras 1 … m·D: coordenadas en `[9:0]`, punto por punto.
+* RAM de salida: la coordenada r (1 … D) del centro j (0 … k−1) queda en la posición `{j, r}` = 16·j + r.
+
+El formato de la cabecera es un supuesto (la guía no dice dónde va D ni cómo cabe m = 1024);
+si el del profesor es otro, solo cambia el estado `s_cab2`.
+
+## Uso en la tarjeta
+
+BTN_SOUTH = reset, BTN_NORTH = inicio, SW3 … SW0 = centro mostrado, BTN_EAST = coordenada
+siguiente. LED0 = final, LED1 = `hab_ram` (mientras cuenta T), LED2 = `leer_rom`, LED7 … LED4 = k.
+
+```
+C00 x01 = -399
+T=000013473
+```
+
+## Resultados
+
+Todos los casos coinciden con el modelo de referencia: 53 casos con ROM síncrona, 4 con ROM
+combinacional, 300 de estrés y la prueba del sistema con la LCD.
+
+| Caso | m | D | k | T (ciclos) |
+|---|---|---|---|---|
+| tablero | 5 | 2 | 2 | 224 |
+| separados | 64 | 8 | 4 | 13 473 |
+| dispersos | 64 | 10 | 6 | 46 985 |
+| grande_agrupado | 1024 | 4 | 8 | 1 162 226 |
+| grande_aleatorio | 1024 | 10 | 15 | 1 929 818 |
+
+Recursos estimados con Yosys para Spartan-3A (referencia; el dato oficial es el de ISE):
+procesador ≈ 510 LUT, 178 flip-flops, 12 RAMB16 (≈ 265 slices); sistema completo ≈ 854 LUT,
+305 flip-flops, 14 RAMB16 (≈ 437 slices de 5 888). XST reporta 5 Adders/Subtractors en `kmedoides`.
+
+## Simular con GHDL
+
+```
+python3 modelo/generar_casos.py            # casos en sim/casos/
+./sim/simular.sh                           # reglas, 53 casos, ROM combinacional y sistema
+./sim/simular.sh tablero dispersos         # solo algunos casos
+python3 modelo/generar_casos.py --estres 300 && CARPETA=casos_estres ./sim/simular.sh
+./sim/estimar_xilinx.sh                    # estimación de recursos (requiere Yosys)
+```
+
+GHDL se usa con `--std=93 -fsynopsys -fexplicit` (las mismas bibliotecas `std_logic_arith` y
+`std_logic_unsigned` de ISE).

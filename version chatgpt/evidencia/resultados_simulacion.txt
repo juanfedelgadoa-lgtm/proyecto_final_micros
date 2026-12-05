@@ -1,0 +1,7 @@
+GHDL 5.0.1 · 115 juegos con ROM combinacional y 115 con ROM registrada.
+En ambos bancos el monitor verificó cada escritura, cada lectura y el intervalo de T.
+Las tres cabeceras inválidas se rechazaron en ambos bancos.
+Tope de rondas verificado con resultado parcial
+LCD verificada con diez dimensiones, signos y T de 32 bits
+Tarjeta simulada a 50 MHz. T=228 ciclos, centros (0,0) y (5,0)
+ROM generada verificada con 1024 puntos, D=10, k=15
