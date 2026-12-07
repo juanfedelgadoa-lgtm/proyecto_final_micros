@@ -1,7 +1,7 @@
 # Procesador K-medoides en VHDL (carta ASM) — informe de diseño
 
 Laboratorio de Análisis y Diseño de Microprocesadores, Universidad Distrital.
-Tarjeta: **Spartan-3A/3AN Starter Kit** (XC3S700A-4FG484, reloj de 50 MHz, UG334).
+Tarjeta: **Spartan-3A/3AN Starter Kit** (XC3S700AN o XC3S700A según la versión de la tarjeta, encapsulado FGG484, reloj de 50 MHz, UG334).
 
 ## 1. Requisitos y supuestos
 
@@ -256,7 +256,7 @@ XST (ISE) con `kmedoides` como entidad superior reporta en "HDL Synthesis Report
 
 ## 12. Proyecto en ISE
 
-1. New Project → familia Spartan3A and Spartan3AN, dispositivo XC3S700A, encapsulado FG484, velocidad **−4** (la de la tarjeta; con −5 el informe de tiempos sale optimista), síntesis XST, lenguaje VHDL.
+1. New Project → familia Spartan3A and Spartan3AN, dispositivo XC3S700AN (tarjeta Spartan-3AN) o XC3S700A (tarjeta Spartan-3A), encapsulado FGG484, síntesis XST, lenguaje VHDL. El dispositivo y la velocidad deben ser los que dice el chip: la última línea de la marca termina en `4C` para velocidad −4 (con −5 el informe de tiempos sale optimista).
 2. Agregar los archivos de `vhdl/`: `ram_x.vhd`, `ram_g.vhd`, `ram_l.vhd`, `banco_c.vhd`, `ram_salida.vhd`, `kmedoides.vhd`, `rom_datos.vhd`, `ajuste_bcd.vhd`, `antirrebote.vhd`, `visualizador_lcd.vhd`, `top_kmedoides.vhd` y `kmedoides.ucf`.
 3. `top_kmedoides` como entidad superior → Synthesize → Implement Design → Generate Programming File → iMPACT para cargar la tarjeta.
 4. Simulación en ISim: agregar `sim/tb_kmedoides.vhd` (copiar `sim/casos/tablero.rom` y `.esp` a una carpeta `casos/` junto al proyecto, o cambiar el genérico `CARPETA`) y correr 10 µs para "tablero".

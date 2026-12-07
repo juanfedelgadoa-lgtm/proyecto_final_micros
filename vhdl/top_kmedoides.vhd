@@ -1,6 +1,6 @@
 -- =============================================================================
 -- top_kmedoides.vhd   Sistema completo para la Spartan-3A/3AN Starter Kit
--- (XC3S700A-4FG484, reloj de 50 MHz). Pines en kmedoides.ucf.
+-- (XC3S700AN o XC3S700A, FGG484, reloj de 50 MHz). Pines en kmedoides.ucf.
 --
 --   BTN_SOUTH  reset              BTN_NORTH  inicio
 --   BTN_EAST   coordenada siguiente en la LCD

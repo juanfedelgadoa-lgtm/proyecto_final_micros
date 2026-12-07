@@ -127,7 +127,7 @@ datos:
 **Salidas:** `FINAL` y la palabra de control.
 
 El registro de estado necesita 5 bits (17 estados, hasta 32). El informe de
-XST lo confirma: *finite state machine for signal st: States 17, Transitions 36,
+XST lo confirma: *finite state machine for signal st: States 17, Transitions 35,
 Inputs 11, Outputs 20*. XST escogió codificación one-hot (17 flip-flops), que
 en FPGA es más rápida que la binaria.
 
