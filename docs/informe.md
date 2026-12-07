@@ -260,6 +260,8 @@ Resultados de ISE 14.7 (XST + MAP + PAR) del sistema completo `top_kmedoides`, d
 
 *Area* usa 16 slices menos (3,5 %) a cambio de menos margen de tiempo. Con velocidad −5 los dos cumplen 50 MHz. Si el chip es −4 (más lento), hay que repetir Place & Route: con *Area* el margen de 1,91 ns puede no alcanzar, y entonces se usa *Speed*.
 
+**Camino crítico** (informe de XST): va del registro de estado, pasa por la lectura asíncrona de C (`c_rd` → `banco_c`), la comparación `es_ant` (`L[u] = C[j]`), el comparador `menor` de 25 bits y los multiplexores de `win` y `best`, hasta el registro `best`. Son 38 niveles de lógica, la mayoría del acarreo del comparador: 13,8 ns en síntesis y 18,09 ns después de Place & Route con *Area*.
+
 Los 14 bloques RAMB16 son: 10 de X, 1 de G, 1 de L, 1 de la RAM de salida y 1 de la ROM de prueba. C usa 20 LUT como RAM distribuida.
 
 Estimación previa con GHDL + Yosys (`sim/estimar_xilinx.sh`), solo como referencia: procesador ≈ 510 LUT, 178 flip-flops, 12 RAMB16 (≈ 265 slices).
@@ -291,5 +293,5 @@ Uso en la tarjeta: BTN_SOUTH reinicia, BTN_NORTH inicia; LED0 se enciende al ter
 
 1. Formato exacto de la cabecera de la ROM (¿k, D y m literales o menos uno? ¿en qué bits va D? ¿cómo se escribe m = 1024?) y ancho de palabra.
 2. ¿La RAM de salida puede usar la dirección {centro, coordenada} o debe ser consecutiva (j·D + r)?
-3. ¿Su ROM es síncrona o combinacional? (El diseño funciona con ambas. Si es síncrona, `variantes/kmedoides_rom_1ciclo.vhd` lee una palabra por ciclo y ahorra m·D ciclos; ver `variantes/LEEME.md`.)
+3. ¿Su ROM es síncrona o combinacional? (El diseño funciona con ambas.)
 4. ¿La LCD debe mostrar T en decimal completo o en millones?
