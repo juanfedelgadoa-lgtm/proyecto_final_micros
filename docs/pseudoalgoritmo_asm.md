@@ -222,13 +222,14 @@ bits que están por encima del primer 1 (empezando por la derecha).
 | Estado | Nombre en el VHDL | Qué hace | Duración |
 |---|---|---|---|
 | S0 | `s_espera` | espera de encendido | 21 ms |
-| S1 | `s_orden` | una orden de arranque (`N` = 1 … 7) | 21 ms cada una |
+| S1 | `s_orden` | una orden de arranque (`N` = 0 … 6) | 21 ms cada una |
 | S2 | `s_dir` | dirección de la línea; en los ciclos 0 … 31 convierte el número a decimal | 41 µs |
 | S3 | `s_car` | un carácter (`N` = {LÍNEA, COL}) | 41 µs cada uno |
 
-* `N` sirve para las dos cosas: cuenta las órdenes de arranque y luego la
-  posición en pantalla (`LÍNEA = N(4)`, `COL = N(3:0)`). Con 5 bits, después
-  de `N = 31` vuelve a 0 (línea 1).
+* `N` sirve para las dos cosas: cuenta las órdenes de arranque (0 … 6) y luego
+  la posición en pantalla (`LÍNEA = N(4)`, `COL = N(3:0)`). Con 5 bits, después
+  de `N = 31` vuelve a 0 (línea 1). `N` solo se borra o suma 1, así XST lo arma como
+  contador y no como un sexto sumador.
 * Las salidas `LCD_DB`, `LCD_RS` y `E` dependen solo del estado y de `CONT`
   (Moore). `LCD_RW = 0` siempre.
 * Una pantalla completa son 34 escrituras (2 direcciones + 32 caracteres):

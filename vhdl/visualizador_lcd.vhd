@@ -7,7 +7,7 @@
 --
 -- Carta ASM de 4 estados (docs/pseudoalgoritmo_asm.md, sección 5):
 --   s_espera  21 ms después del encendido.
---   s_orden   órdenes de arranque n = 1..7: 38 38 38 38 06 0C 01 (8 bits y
+--   s_orden   órdenes de arranque n = 0..6: 38 38 38 38 06 0C 01 (8 bits y
 --             2 líneas, avance a la derecha, pantalla encendida, borrar).
 --   s_dir     dirección de la línea: 80h (línea 1) o C0h (línea 2). En sus
 --             primeros 32 ciclos convierte a decimal el número de esa línea.
@@ -48,7 +48,7 @@ architecture Behavioral of visualizador_lcd is
 
   -- registros
   signal cont : std_logic_vector(20 downto 0);    -- tiempo dentro del estado
-  signal n    : std_logic_vector(4 downto 0);     -- orden 1..7, luego {línea, columna}
+  signal n    : std_logic_vector(4 downto 0);     -- orden 0..6, luego {línea, columna}
   signal r    : std_logic_vector(3 downto 0);     -- coordenada mostrada (1..D)
   signal bin  : std_logic_vector(31 downto 0);    -- número que se convierte
   signal bcd  : std_logic_vector(35 downto 0);    -- 9 dígitos decimales
@@ -56,7 +56,7 @@ architecture Behavioral of visualizador_lcd is
   signal e_i  : std_logic;                        -- pulso E
 
   -- combinacional
-  signal pulso, fin, carga, linea2 : std_logic;
+  signal pulso, fin, carga, linea2, n_cero, n_mas : std_logic;
   signal adj                : std_logic_vector(35 downto 0);
   signal pre, mag           : std_logic_vector(9 downto 0);
   signal col, v, u, dig     : std_logic_vector(3 downto 0);
@@ -136,9 +136,9 @@ begin
 
   -- órdenes de arranque
   with n(2 downto 0) select orden <=
-    x"06" when "101",
-    x"0C" when "110",
-    x"01" when "111",
+    x"06" when "100",
+    x"0C" when "101",
+    x"01" when "110",
     x"38" when others;
 
   -- ------------------------------------------------------------- salidas (Moore)
@@ -155,9 +155,13 @@ begin
   fin    <= cont(20) when st = s_espera or st = s_orden else    -- 2^20 ciclos = 21 ms
             cont(11);                                           -- 2^11 ciclos = 41 us
   -- empieza una línea: se carga el número que se va a convertir
-  carga  <= '1' when fin = '1' and ((st = s_orden and n(2 downto 0) = "111") or
+  carga  <= '1' when fin = '1' and ((st = s_orden and n(2 downto 0) = "110") or
                                     (st = s_car and n(3 downto 0) = "1111")) else '0';
   linea2 <= '1' when st = s_car and n(4) = '0' else '0';        -- la que sigue es la 2
+  -- índice n: contador con borrado (XST lo infiere como contador, no como sumador)
+  n_cero <= '1' when st = s_espera or
+                     (st = s_orden and fin = '1' and n(2 downto 0) = "110") else '0';
+  n_mas  <= '1' when fin = '1' and (st = s_orden or st = s_car) else '0';
 
   -- ------------------------------------------------------------- carta ASM
   process (clk, rst)
@@ -181,6 +185,13 @@ begin
         e_i <= '1';
       else
         e_i <= '0';
+      end if;
+
+      -- N <- 0 o N <- N + 1
+      if n_cero = '1' then
+        n <= "00000";
+      elsif n_mas = '1' then
+        n <= n + 1;
       end if;
 
       -- BTN_EAST: coordenada siguiente (1..D)
@@ -209,28 +220,19 @@ begin
       case st is
         when s_espera =>                          -- espera de encendido
           if fin = '1' then
-            n  <= "00001";
             st <= s_orden;
           end if;
         when s_orden =>                           -- orden de arranque n
-          if fin = '1' then
-            if n(2 downto 0) = "111" then         -- última orden
-              n  <= "00000";
-              st <= s_dir;
-            else
-              n <= n + 1;
-            end if;
+          if fin = '1' and n(2 downto 0) = "110" then   -- última orden
+            st <= s_dir;
           end if;
         when s_dir =>                             -- dirección de la línea
           if fin = '1' then
             st <= s_car;
           end if;
         when s_car =>                             -- carácter de la posición n
-          if fin = '1' then
-            n <= n + 1;
-            if n(3 downto 0) = "1111" then        -- fin de la línea
-              st <= s_dir;
-            end if;
+          if fin = '1' and n(3 downto 0) = "1111" then  -- fin de la línea
+            st <= s_dir;
           end if;
       end case;
     end if;
