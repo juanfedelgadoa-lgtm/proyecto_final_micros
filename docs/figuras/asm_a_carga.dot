@@ -1,0 +1,44 @@
+digraph ASM {
+  graph [rankdir=TB, fontname="Helvetica", fontsize=11, nodesep=0.30, ranksep=0.26,
+         newrank=true, pad=0.25];
+  node  [fontname="Helvetica", fontsize=10, margin="0.10,0.04"];
+  edge  [fontname="Helvetica", fontsize=10, arrowsize=0.6];
+  subgraph cluster_S0 { label="S0"; labeljust=r; style=dashed; color="#e08a1e"; fontcolor="#e08a1e";
+    S0 [shape=box, style=filled, fillcolor="#dbe8fb", color="#2a5caa", penwidth=1.3, label=<<b>S0 · s0</b><br/>FINAL = 0 ; HAB = 0>];
+    d0 [shape=diamond, style=filled, fillcolor="#fff1c9", color="#b38600", label=<INICIO>];
+    c0 [shape=box, style="rounded,filled", fillcolor="#dcf2e1", color="#2e8b57", label=<T ← 0 ; x ← 0>];
+  }
+  subgraph cluster_S1 { label="S1"; labeljust=r; style=dashed; color="#e08a1e"; fontcolor="#e08a1e";
+    S1 [shape=box, style=filled, fillcolor="#dbe8fb", color="#2a5caa", penwidth=1.3, label=<<b>S1 · s_cab1</b><br/>LEER_ROM = 1<br/>la ROM recibe x = 0>];
+  }
+  subgraph cluster_S2 { label="S2"; labeljust=r; style=dashed; color="#e08a1e"; fontcolor="#e08a1e";
+    S2 [shape=box, style=filled, fillcolor="#dbe8fb", color="#2a5caa", penwidth=1.3, label=<<b>S2 · s_cab2</b><br/>k ← y[17:14] ; D ← y[13:10]<br/>m ← y[9:0]  (0 = 1024)<br/>x ← 1 ; i ← 0 ; r ← 1>];
+  }
+  subgraph cluster_S3 { label="S3"; labeljust=r; style=dashed; color="#e08a1e"; fontcolor="#e08a1e";
+    S3 [shape=box, style=filled, fillcolor="#dbe8fb", color="#2a5caa", penwidth=1.3, label=<<b>S3 · s_lee1</b><br/>LEER_ROM = 1<br/>la ROM recibe x>];
+    d3 [shape=diamond, style=filled, fillcolor="#fff1c9", color="#b38600", label=<i = m>];
+    c3 [shape=box, style="rounded,filled", fillcolor="#dcf2e1", color="#2e8b57", label=<i ← k ; h ← 0 ; r ← 1<br/>MEJOR ← máx ; CAMBIO ← 1>];
+  }
+  subgraph cluster_S4 { label="S4"; labeljust=r; style=dashed; color="#e08a1e"; fontcolor="#e08a1e";
+    S4 [shape=box, style=filled, fillcolor="#dbe8fb", color="#2a5caa", penwidth=1.3, label=<<b>S4 · s_lee2</b><br/>LEER_ROM = 1<br/>X[i, r] ← y ; x ← x + 1<br/>avanzar {i, r}>];
+    d4 [shape=diamond, style=filled, fillcolor="#fff1c9", color="#b38600", label=<r = 1>];
+    c4 [shape=box, style="rounded,filled", fillcolor="#dcf2e1", color="#2e8b57", label=<G[i] ← i ; C[i] ← i<br/>(semillas)>];
+  }
+  S0 -> d0;
+  d0 -> S0 [label="0"];
+  d0 -> c0 [label="1"];
+  c0 -> S1;
+  S1 -> S2;
+  S2 -> S3;
+  S3 -> d3;
+  d3 -> S4 [label="0"];
+  d3 -> c3 [label="1"];
+  c3 -> a_S5;
+  S4 -> d4;
+  d4 -> c4 [label="1"];
+  d4 -> S3 [label="0"];
+  c4 -> S3;
+  de_S16_S1 -> S1;
+    a_S5 [shape=circle, style="dashed,filled", fillcolor="#f2f2f2", color="#777777", fontsize=9, width=0.55, fixedsize=true, label=<a S5<br/>(fig. B)>];
+    de_S16_S1 [shape=circle, style="dashed,filled", fillcolor="#f2f2f2", color="#777777", fontsize=9, width=0.55, fixedsize=true, label=<de S16<br/>(fig. D)>];
+}

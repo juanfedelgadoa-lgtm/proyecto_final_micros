@@ -118,6 +118,11 @@ Además hay un comparador `menor = (acc & '0') < (best & es_ant)` y comparadores
 
 ## 6. Carta ASM
 
+El pseudoalgoritmo y la carta ASM dibujada en el estilo de clase (cajas de
+estado, decisión y asignación condicional, numeradas S0 … S16) están en
+[`pseudoalgoritmo_asm.md`](pseudoalgoritmo_asm.md), con las figuras en
+`docs/figuras/`. Resumen de los estados:
+
 ```mermaid
 stateDiagram-v2
   [*] --> s0
