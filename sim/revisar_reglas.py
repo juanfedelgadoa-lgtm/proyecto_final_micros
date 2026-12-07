@@ -82,7 +82,7 @@ def main():
             else:
                 fallas.append((f, 0, "arreglo de un tipo no permitido: " + m.group(0)))
 
-    # componentes declarados (paquete pack_kmedoides): "etiqueta : componente" es una instancia
+    # componentes declarados en las arquitecturas: "etiqueta : componente" es una instancia
     componentes = set()
     for f in archivos:
         t = sin_comentarios(open(os.path.join(RAIZ, f), encoding="utf-8").read())

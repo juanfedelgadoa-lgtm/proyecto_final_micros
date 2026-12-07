@@ -23,7 +23,6 @@
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.std_logic_unsigned.all;
-use work.pack_kmedoides.all;
 
 entity visualizador_lcd is
   port (
@@ -62,6 +61,12 @@ architecture Behavioral of visualizador_lcd is
   signal pre, mag           : std_logic_vector(9 downto 0);
   signal col, v, u, dig     : std_logic_vector(3 downto 0);
   signal c1, c2, car, orden : std_logic_vector(7 downto 0);
+
+  -- componentes (declarados en la arquitectura, como en test_FSM_canonica de clase)
+  component ajuste_bcd
+    port (d : in  std_logic_vector(3 downto 0);
+          q : out std_logic_vector(3 downto 0));
+  end component;
 
 begin
 

@@ -30,7 +30,6 @@
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.std_logic_unsigned.all;
-use work.pack_kmedoides.all;
 
 entity kmedoides is
   port (
@@ -96,6 +95,45 @@ architecture Behavioral of kmedoides is
   signal c_q, c_data          : std_logic_vector(9 downto 0);
   signal c_rd, c_wr, g_data, g_q : std_logic_vector(3 downto 0);
   signal x_we, l_we, g_we, c_we, hab : std_logic;
+
+  -- componentes (declarados en la arquitectura, como en test_FSM_canonica de clase)
+  component ram_x
+    port (c     : in  std_logic;
+          we    : in  std_logic;
+          data  : in  std_logic_vector(9 downto 0);
+          add_a : in  std_logic_vector(13 downto 0);
+          add_b : in  std_logic_vector(13 downto 0);
+          q_a   : out std_logic_vector(9 downto 0);
+          q_b   : out std_logic_vector(9 downto 0));
+  end component;
+
+  component ram_g
+    port (c      : in  std_logic;
+          data   : in  std_logic_vector(3 downto 0);
+          wr_add : in  std_logic_vector(9 downto 0);
+          rd_add : in  std_logic_vector(9 downto 0);
+          we     : in  std_logic;
+          q      : out std_logic_vector(3 downto 0));
+  end component;
+
+  component ram_l
+    port (c     : in  std_logic;
+          we    : in  std_logic;
+          data  : in  std_logic_vector(9 downto 0);
+          add_a : in  std_logic_vector(9 downto 0);
+          add_b : in  std_logic_vector(9 downto 0);
+          q_a   : out std_logic_vector(9 downto 0);
+          q_b   : out std_logic_vector(9 downto 0));
+  end component;
+
+  component banco_c
+    port (c      : in  std_logic;
+          data   : in  std_logic_vector(9 downto 0);
+          wr_add : in  std_logic_vector(3 downto 0);
+          rd_add : in  std_logic_vector(3 downto 0);
+          we     : in  std_logic;
+          q      : out std_logic_vector(9 downto 0));
+  end component;
 
 begin
 

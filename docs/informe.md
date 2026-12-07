@@ -257,7 +257,7 @@ XST (ISE) con `kmedoides` como entidad superior reporta en "HDL Synthesis Report
 ## 12. Proyecto en ISE
 
 1. New Project → familia Spartan3A and Spartan3AN, dispositivo XC3S700AN (tarjeta Spartan-3AN) o XC3S700A (tarjeta Spartan-3A), encapsulado FGG484, síntesis XST, lenguaje VHDL. El dispositivo y la velocidad deben ser los que dice el chip: la última línea de la marca termina en `4C` para velocidad −4 (con −5 el informe de tiempos sale optimista).
-2. Agregar los archivos de `vhdl/`: `pack_kmedoides.vhd`, `ram_x.vhd`, `ram_g.vhd`, `ram_l.vhd`, `banco_c.vhd`, `ram_salida.vhd`, `kmedoides.vhd`, `rom_datos.vhd`, `ajuste_bcd.vhd`, `antirrebote.vhd`, `visualizador_lcd.vhd`, `top_kmedoides.vhd` y `kmedoides.ucf`.
+2. Agregar los archivos de `vhdl/`: `ram_x.vhd`, `ram_g.vhd`, `ram_l.vhd`, `banco_c.vhd`, `ram_salida.vhd`, `kmedoides.vhd`, `rom_datos.vhd`, `ajuste_bcd.vhd`, `antirrebote.vhd`, `visualizador_lcd.vhd`, `top_kmedoides.vhd` y `kmedoides.ucf`.
 3. `top_kmedoides` como entidad superior → Synthesize → Implement Design → Generate Programming File → iMPACT para cargar la tarjeta.
 4. Simulación en ISim: agregar `sim/tb_kmedoides.vhd` (copiar `sim/casos/tablero.rom` y `.esp` a una carpeta `casos/` junto al proyecto, o cambiar el genérico `CARPETA`) y correr 10 µs para "tablero".
 5. Para otro juego de datos: `python3 modelo/generar_rom_vhdl.py <juego>` o `--csv archivo.csv` regenera `vhdl/rom_datos.vhd`.
@@ -272,7 +272,7 @@ Uso en la tarjeta: BTN_SOUTH reinicia, BTN_NORTH inicia; LED0 se enciende al ter
 * **¿Cómo se calcula |a − b| sin otro sumador?** `|d| = (d xor s) + s`, s = signo; el `+ s` es el acarreo de entrada de U5.
 * **¿Qué pasa en un empate?** Cercano: gana el grupo de menor índice (solo mejora estricta, centros en orden). Medoide: gana el centro anterior; si no participa, el miembro de menor índice.
 * **¿Por qué termina sin tope de rondas?** Sección 7.
-* **¿Qué bibliotecas y construcciones se usan?** Las de los ejemplos de clase: `ieee.std_logic_1164` y `ieee.std_logic_unsigned` en todos los archivos (como `RAM_memory`); el tipo de estados y el `case st` de `ASM_Sumax`; componentes en un paquete (`pack_kmedoides.vhd`, como `pack_cnand`) y `port map`. Las arquitecturas se llaman `Behavioral` (cartas ASM), `rtl` (memorias) y `estructural` (sistema), como en clase; el nombre es libre y no cambia el circuito.
+* **¿Qué bibliotecas y construcciones se usan?** Las de los ejemplos de clase: `ieee.std_logic_1164` y `ieee.std_logic_unsigned` en todos los archivos (como `RAM_memory`); el tipo de estados y el `case st` de `ASM_Sumax`; componentes declarados dentro de la arquitectura que los usa y `port map`, como en el banco de prueba `test_FSM_canonica`. Las arquitecturas se llaman `Behavioral` (cartas ASM), `rtl` (memorias) y `estructural` (sistema), como en clase; el nombre es libre y no cambia el circuito.
 * **¿Por qué T coincide con `hab_ram`?** T se incrementa en todos los estados con `hab_ram = 1`, que empiezan con `leer_rom` y terminan con la última escritura.
 
 ## 14. Preguntas para el profesor

@@ -19,7 +19,7 @@ FAMILIA="${1:-xc3sa}"
 TRABAJO="$RAIZ/sim/trabajo/xilinx"
 mkdir -p "$TRABAJO"
 
-MEM=(vhdl/pack_kmedoides.vhd vhdl/ram_x.vhd vhdl/ram_g.vhd vhdl/ram_l.vhd vhdl/banco_c.vhd vhdl/ram_salida.vhd)
+MEM=(vhdl/ram_x.vhd vhdl/ram_g.vhd vhdl/ram_l.vhd vhdl/banco_c.vhd vhdl/ram_salida.vhd)
 PROC=("${MEM[@]}" vhdl/kmedoides.vhd)
 TODO=("${PROC[@]}" vhdl/antirrebote.vhd vhdl/ajuste_bcd.vhd vhdl/visualizador_lcd.vhd vhdl/rom_datos.vhd
       vhdl/top_kmedoides.vhd)
