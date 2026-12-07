@@ -21,7 +21,7 @@ entity ram_l is
   );
 end ram_l;
 
-architecture modelo of ram_l is
+architecture rtl of ram_l is
   type ram_type is array (0 to 1023) of std_logic_vector(9 downto 0);
   signal ram_blk : ram_type;
 begin
@@ -35,4 +35,4 @@ begin
       q_b <= ram_blk(conv_integer(add_b));
     end if;
   end process;
-end modelo;
+end rtl;

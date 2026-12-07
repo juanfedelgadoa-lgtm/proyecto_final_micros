@@ -19,7 +19,7 @@ FAMILIA="${1:-xc3sa}"
 TRABAJO="$RAIZ/sim/trabajo/xilinx"
 mkdir -p "$TRABAJO"
 
-MEM=(vhdl/ram_x.vhd vhdl/ram_g.vhd vhdl/ram_l.vhd vhdl/banco_c.vhd vhdl/ram_salida.vhd)
+MEM=(vhdl/pack_kmedoides.vhd vhdl/ram_x.vhd vhdl/ram_g.vhd vhdl/ram_l.vhd vhdl/banco_c.vhd vhdl/ram_salida.vhd)
 PROC=("${MEM[@]}" vhdl/kmedoides.vhd)
 TODO=("${PROC[@]}" vhdl/antirrebote.vhd vhdl/ajuste_bcd.vhd vhdl/visualizador_lcd.vhd vhdl/rom_datos.vhd
       vhdl/top_kmedoides.vhd)
@@ -28,8 +28,8 @@ sintetizar () {   # nombre, entidad superior, archivos...
   local nombre="$1" top="$2"; shift 2
   local dir="$TRABAJO/$nombre"
   rm -rf "$dir"; mkdir -p "$dir"
-  (cd "$RAIZ" && "$GHDL" -a --std=93 -fsynopsys -fexplicit --workdir="$dir" "$@" &&
-   "$GHDL" --synth --std=93 -fsynopsys -fexplicit --workdir="$dir" --out=verilog "$top" > "$dir/netlist.v" 2> "$dir/ghdl.txt")
+  (cd "$RAIZ" && "$GHDL" -a --std=93c -fsynopsys -fexplicit --workdir="$dir" "$@" &&
+   "$GHDL" --synth --std=93c -fsynopsys -fexplicit --workdir="$dir" --out=verilog "$top" > "$dir/netlist.v" 2> "$dir/ghdl.txt")
   # GHDL escribe cada "case st" como un selector one-hot comparado completo
   # (16'b0001000...), que Yosys no simplifica; XST arma la FSM directamente.
   # Para no inflar la cuenta se reescriben esos case como casez paralelos.
@@ -72,3 +72,5 @@ if [ -f "$RAIZ/vhdl/top_kmedoides.vhd" ]; then
   sintetizar sistema  top_kmedoides "${TODO[@]}"
 fi
 echo "Slices: cota inferior = máx(LUT/2, FF/2); el empaquetado real de MAP suele dar algo más."
+echo "Nota: ghdl --synth no sigue un puerto inout a través de una instancia de componente, así"
+echo "que en 'sistema' faltan la RAM de salida y su bus (1 RAMB16 y unas 9 LUT). XST sí los incluye."

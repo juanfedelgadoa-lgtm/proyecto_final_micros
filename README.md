@@ -22,6 +22,7 @@ escritorio, verificación, recursos, pasos en ISE y guía de sustentación) est�
 | Archivo | Contenido |
 |---|---|
 | `vhdl/kmedoides.vhd` | **Bloque 1**: procesador K-medoides (carta ASM y las 5 unidades funcionales) |
+| `vhdl/pack_kmedoides.vhd` | componentes de todos los bloques (como `pack_cnand` de clase) |
 | `vhdl/ram_x.vhd`, `ram_g.vhd`, `ram_l.vhd`, `banco_c.vhd` | memorias de trabajo (modelo de RAM de clase) |
 | `vhdl/ram_salida.vhd` | RAM de resultados: bus de datos bidireccional y bus de direcciones |
 | `vhdl/visualizador_lcd.vhd`, `ajuste_bcd.vhd` | **Bloque 2**: LCD 16x2 (bus de 8 bits) y conversión a decimal |
@@ -80,5 +81,5 @@ python3 modelo/generar_casos.py --estres 300 && CARPETA=casos_estres ./sim/simul
 ./sim/estimar_xilinx.sh                    # estimación de recursos (requiere Yosys)
 ```
 
-GHDL se usa con `--std=93 -fsynopsys -fexplicit` (las mismas bibliotecas `std_logic_arith` y
-`std_logic_unsigned` de ISE).
+GHDL se usa con `--std=93c -fsynopsys -fexplicit`: VHDL-93 con las mismas reglas de ISE para
+enlazar un componente con su entidad y la biblioteca `std_logic_unsigned` de ISE.

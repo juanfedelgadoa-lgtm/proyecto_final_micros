@@ -14,6 +14,7 @@
 -- =============================================================================
 library ieee;
 use ieee.std_logic_1164.all;
+use work.pack_kmedoides.all;
 
 entity top_kmedoides is
   port (
@@ -30,7 +31,7 @@ entity top_kmedoides is
   );
 end top_kmedoides;
 
-architecture estructura of top_kmedoides is
+architecture estructural of top_kmedoides is
   signal rst, inicio, siguiente : std_logic;
   signal pulsos           : std_logic_vector(1 downto 0);
   signal x                : std_logic_vector(13 downto 0);
@@ -44,15 +45,15 @@ begin
 
   rst <= BTN_SOUTH;
 
-  botones : entity work.antirrebote
+  botones : antirrebote
     port map (clk => CLK_50MHZ, botones(0) => BTN_NORTH, botones(1) => BTN_EAST, pulsos => pulsos);
   inicio    <= pulsos(0);
   siguiente <= pulsos(1);
 
-  rom : entity work.rom_datos
+  rom : rom_datos
     port map (clk => CLK_50MHZ, leer => leer_rom, x => x, y => y);
 
-  procesador : entity work.kmedoides
+  procesador : kmedoides
     port map (clk => CLK_50MHZ, rst => rst, inicio => inicio,
               x => x, leer_rom => leer_rom, y => y,
               dir_ram => dir_p, hab_ram => hab_ram, we_ram => we_ram, datos_ram => datos_ram,
@@ -60,14 +61,14 @@ begin
 
   dir <= dir_p when hab_ram = '1' else dir_v;
 
-  ram : entity work.ram_salida
+  ram : ram_salida
     port map (c => CLK_50MHZ, hab => hab_ram, we => we_ram, dir => dir, datos => datos_ram);
 
-  pantalla : entity work.visualizador_lcd
+  pantalla : visualizador_lcd
     port map (clk => CLK_50MHZ, rst => rst, siguiente => siguiente, grupo => SW,
               num_d => num_d, t_ciclos => t_ciclos, dato => datos_ram, dir => dir_v,
               lcd_e => LCD_E, lcd_rs => LCD_RS, lcd_rw => LCD_RW, lcd_db => LCD_DB);
 
   LED <= num_k & '0' & leer_rom & hab_ram & final;     -- LED7..4 = k leído de la ROM
 
-end estructura;
+end estructural;

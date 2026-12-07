@@ -12,7 +12,7 @@ entity ajuste_bcd is
   );
 end ajuste_bcd;
 
-architecture tabla of ajuste_bcd is
+architecture Behavioral of ajuste_bcd is
 begin
   with d select q <=
     "1000" when "0101",
@@ -21,4 +21,4 @@ begin
     "1011" when "1000",
     "1100" when "1001",
     d      when others;
-end tabla;
+end Behavioral;

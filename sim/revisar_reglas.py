@@ -82,6 +82,12 @@ def main():
             else:
                 fallas.append((f, 0, "arreglo de un tipo no permitido: " + m.group(0)))
 
+    # componentes declarados (paquete pack_kmedoides): "etiqueta : componente" es una instancia
+    componentes = set()
+    for f in archivos:
+        t = sin_comentarios(open(os.path.join(RAIZ, f), encoding="utf-8").read())
+        componentes.update(m.group(1).lower() for m in re.finditer(r"\bcomponent\s+(\w+)", t, re.I))
+
     conversiones = 0
     for f in archivos:
         texto = sin_comentarios(open(os.path.join(RAIZ, f), encoding="utf-8").read())
@@ -103,9 +109,10 @@ def main():
             # tipo de cada declaración de señal, puerto, genérico o constante
             m = DECL.match(l)
             if m and not re.match(r"^\s*(when|if|elsif|case|with|use|library|end|port map|generic map)\b", l, re.I) \
-                    and "=>" not in l and "<=" not in l:
+                    and "=>" not in l and "<=" not in l and "port map" not in l.lower():
                 tipo = m.group(2).lower()
-                if tipo in ("entity", "process", "for", "work") or l.lower().startswith(("type", "subtype")):
+                if tipo in ("entity", "process", "for", "work") or tipo in componentes \
+                        or l.lower().startswith(("type", "subtype")):
                     continue
                 if ":" in l and tipo not in permitidos:
                     fallas.append((f, n, "tipo '{}' no permitido: {}".format(tipo, l)))

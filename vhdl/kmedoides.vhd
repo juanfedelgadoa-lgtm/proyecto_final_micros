@@ -29,8 +29,8 @@
 -- =============================================================================
 library ieee;
 use ieee.std_logic_1164.all;
-use ieee.std_logic_arith.all;
 use ieee.std_logic_unsigned.all;
+use work.pack_kmedoides.all;
 
 entity kmedoides is
   port (
@@ -51,7 +51,7 @@ entity kmedoides is
   );
 end kmedoides;
 
-architecture asm of kmedoides is
+architecture Behavioral of kmedoides is
 
   type estados_asm is (s0, s_cab1, s_cab2, s_lee1, s_lee2,      -- cabecera y carga
                        s_cer, s_cerf,                           -- grupo más cercano
@@ -100,16 +100,16 @@ architecture asm of kmedoides is
 begin
 
   -- ------------------------------------------------------------- memorias
-  mem_x : entity work.ram_x
+  mem_x : ram_x
     port map (c => clk, we => x_we, data => y(9 downto 0), add_a => xa_add,
               add_b => xb_add, q_a => qa, q_b => qb);
-  mem_g : entity work.ram_g
+  mem_g : ram_g
     port map (c => clk, data => g_data, wr_add => g_add, rd_add => g_add,
               we => g_we, q => g_q);
-  mem_l : entity work.ram_l
+  mem_l : ram_l
     port map (c => clk, we => l_we, data => cnt(23 downto 14), add_a => la_add,
               add_b => lb_add, q_a => l_qa, q_b => l_qb);
-  mem_c : entity work.banco_c
+  mem_c : banco_c
     port map (c => clk, data => c_data, wr_add => c_wr, rd_add => c_rd,
               we => c_we, q => c_q);
 
@@ -375,4 +375,4 @@ begin
   num_k     <= nk;
   num_d     <= nd;
 
-end asm;
+end Behavioral;

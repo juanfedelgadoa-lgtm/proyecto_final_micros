@@ -16,7 +16,7 @@ entity antirrebote is
   );
 end antirrebote;
 
-architecture asm of antirrebote is
+architecture Behavioral of antirrebote is
   signal cuenta     : std_logic_vector(18 downto 0) := (others => '0');
   signal m1, m2, m3 : std_logic_vector(1 downto 0) := "00";
 begin
@@ -32,4 +32,4 @@ begin
     end if;
   end process;
   pulsos <= m2 and not m3;                        -- flanco de subida, un ciclo
-end asm;
+end Behavioral;

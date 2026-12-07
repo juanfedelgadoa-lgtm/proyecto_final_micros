@@ -21,10 +21,13 @@ V="$RAIZ/vhdl"
 GHDL="${GHDL:-ghdl}"
 CARPETA="${CARPETA:-casos}"
 TRABAJO="$SIM/trabajo"
-OPC=(--std=93 -fsynopsys -fexplicit --workdir="$TRABAJO")   # std_logic_unsigned, como en ISE
+# --std=93c: VHDL-93 con las reglas de enlace de ISE (un componente declarado en un
+# paquete se enlaza con la entidad del mismo nombre en work). -fsynopsys: std_logic_unsigned.
+OPC=(--std=93c -fsynopsys -fexplicit --workdir="$TRABAJO")
 EJEC=(--assert-level=error --ieee-asserts=disable)
 
 FUENTES=(
+  "$V/pack_kmedoides.vhd"
   "$V/ram_x.vhd" "$V/ram_g.vhd" "$V/ram_l.vhd" "$V/banco_c.vhd" "$V/ram_salida.vhd"
   "$V/kmedoides.vhd"
   "$V/antirrebote.vhd" "$V/ajuste_bcd.vhd" "$V/visualizador_lcd.vhd" "$V/rom_datos.vhd"
@@ -39,7 +42,7 @@ mkdir -p "$TRABAJO"
 echo "== Reglas de codificación"
 python3 "$SIM/revisar_reglas.py"
 
-echo "== Compilación (VHDL-93)"
+echo "== Compilación (VHDL-93, como ISE)"
 "$GHDL" -a "${OPC[@]}" "${FUENTES[@]}" "$SIM/tb_kmedoides.vhd" "$SIM/tb_sistema.vhd"
 "$GHDL" -e "${OPC[@]}" tb_kmedoides
 "$GHDL" -e "${OPC[@]}" tb_sistema

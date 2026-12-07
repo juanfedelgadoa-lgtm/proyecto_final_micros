@@ -23,6 +23,7 @@
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.std_logic_unsigned.all;
+use work.pack_kmedoides.all;
 
 entity visualizador_lcd is
   port (
@@ -41,7 +42,7 @@ entity visualizador_lcd is
   );
 end visualizador_lcd;
 
-architecture asm of visualizador_lcd is
+architecture Behavioral of visualizador_lcd is
 
   type estados_asm is (s_espera, s_orden, s_dir, s_car);
   signal st : estados_asm;
@@ -72,15 +73,15 @@ begin
 
   -- ------------------------------------------------------------- doble dabble
   -- un paso: si un dígito vale 5 o más se le suma 3 (tabla), luego se desplaza
-  a0 : entity work.ajuste_bcd port map (bcd( 3 downto  0), adj( 3 downto  0));
-  a1 : entity work.ajuste_bcd port map (bcd( 7 downto  4), adj( 7 downto  4));
-  a2 : entity work.ajuste_bcd port map (bcd(11 downto  8), adj(11 downto  8));
-  a3 : entity work.ajuste_bcd port map (bcd(15 downto 12), adj(15 downto 12));
-  a4 : entity work.ajuste_bcd port map (bcd(19 downto 16), adj(19 downto 16));
-  a5 : entity work.ajuste_bcd port map (bcd(23 downto 20), adj(23 downto 20));
-  a6 : entity work.ajuste_bcd port map (bcd(27 downto 24), adj(27 downto 24));
-  a7 : entity work.ajuste_bcd port map (bcd(31 downto 28), adj(31 downto 28));
-  a8 : entity work.ajuste_bcd port map (bcd(35 downto 32), adj(35 downto 32));
+  a0 : ajuste_bcd port map (bcd( 3 downto  0), adj( 3 downto  0));
+  a1 : ajuste_bcd port map (bcd( 7 downto  4), adj( 7 downto  4));
+  a2 : ajuste_bcd port map (bcd(11 downto  8), adj(11 downto  8));
+  a3 : ajuste_bcd port map (bcd(15 downto 12), adj(15 downto 12));
+  a4 : ajuste_bcd port map (bcd(19 downto 16), adj(19 downto 16));
+  a5 : ajuste_bcd port map (bcd(23 downto 20), adj(23 downto 20));
+  a6 : ajuste_bcd port map (bcd(27 downto 24), adj(27 downto 24));
+  a7 : ajuste_bcd port map (bcd(31 downto 28), adj(31 downto 28));
+  a8 : ajuste_bcd port map (bcd(35 downto 32), adj(35 downto 32));
 
   -- ------------------------------------------------------------- caracteres
   col <= n(3 downto 0);
@@ -230,4 +231,4 @@ begin
     end if;
   end process;
 
-end asm;
+end Behavioral;

@@ -65,7 +65,7 @@ def main():
     lineas.append("  );")
     lineas.append("end rom_datos;")
     lineas.append("")
-    lineas.append("architecture tabla of rom_datos is")
+    lineas.append("architecture rtl of rom_datos is")
     lineas.append("  type rom_type is array (0 to {}) of std_logic_vector(17 downto 0);".format(prof - 1))
     lineas.append("  signal rom : rom_type := (")
     for i in range(prof):
@@ -81,7 +81,7 @@ def main():
     lineas.append("      end if;")
     lineas.append("    end if;")
     lineas.append("  end process;")
-    lineas.append("end tabla;")
+    lineas.append("end rtl;")
     with open(SALIDA, "w") as f:
         f.write("\n".join(lineas) + "\n")
 

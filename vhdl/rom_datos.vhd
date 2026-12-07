@@ -23,7 +23,7 @@ entity rom_datos is
   );
 end rom_datos;
 
-architecture tabla of rom_datos is
+architecture rtl of rom_datos is
   type rom_type is array (0 to 1023) of std_logic_vector(17 downto 0);
   signal rom : rom_type := (
     "010010000001000000",
@@ -1059,4 +1059,4 @@ begin
       end if;
     end if;
   end process;
-end tabla;
+end rtl;

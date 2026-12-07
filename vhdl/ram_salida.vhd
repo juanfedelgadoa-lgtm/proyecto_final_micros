@@ -22,7 +22,7 @@ entity ram_salida is
   );
 end ram_salida;
 
-architecture modelo of ram_salida is
+architecture rtl of ram_salida is
   type ram_type is array (0 to 255) of std_logic_vector(9 downto 0);
   signal ram_blk : ram_type;
   signal q       : std_logic_vector(9 downto 0);
@@ -37,4 +37,4 @@ begin
     end if;
   end process;
   datos <= q when hab = '0' else (others => 'Z');
-end modelo;
+end rtl;

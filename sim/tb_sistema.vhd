@@ -152,9 +152,14 @@ begin
     ciclos(5);
 
     pulsar(BTN_NORTH);                       -- inicio
-    while LED(0) /= '1' loop                 -- final
+    t_val := 0;
+    while LED(0) /= '1' and t_val < 5000000 loop   -- final (máximo 0,1 s)
       wait until rising_edge(clk);
+      t_val := t_val + 1;
     end loop;
+    if LED(0) /= '1' then
+      report "LCD: el procesador no terminó" severity failure;
+    end if;
     t_val := ciclos_hab;
     report "Procesador terminó: T = " & integer'image(t_val) & " ciclos";
     for d in 9 downto 1 loop

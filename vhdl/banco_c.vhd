@@ -19,7 +19,7 @@ entity banco_c is
   );
 end banco_c;
 
-architecture modelo of banco_c is
+architecture rtl of banco_c is
   type ram_type is array (0 to 15) of std_logic_vector(9 downto 0);
   signal ram_blk : ram_type;
 begin
@@ -32,4 +32,4 @@ begin
     end if;
   end process;
   q <= ram_blk(conv_integer(rd_add));
-end modelo;
+end rtl;
