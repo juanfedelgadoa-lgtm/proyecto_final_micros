@@ -291,5 +291,5 @@ Uso en la tarjeta: BTN_SOUTH reinicia, BTN_NORTH inicia; LED0 se enciende al ter
 
 1. Formato exacto de la cabecera de la ROM (¿k, D y m literales o menos uno? ¿en qué bits va D? ¿cómo se escribe m = 1024?) y ancho de palabra.
 2. ¿La RAM de salida puede usar la dirección {centro, coordenada} o debe ser consecutiva (j·D + r)?
-3. ¿Su ROM es síncrona o combinacional? (El diseño funciona con ambas.)
+3. ¿Su ROM es síncrona o combinacional? (El diseño funciona con ambas. Si es síncrona, `variantes/kmedoides_rom_1ciclo.vhd` lee una palabra por ciclo y ahorra m·D ciclos; ver `variantes/LEEME.md`.)
 4. ¿La LCD debe mostrar T en decimal completo o en millones?
