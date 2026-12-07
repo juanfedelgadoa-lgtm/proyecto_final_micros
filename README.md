@@ -5,7 +5,7 @@ El procesador lee m puntos de una ROM, los agrupa en k grupos con distancia Manh
 (K-medoides) y escribe los k centros en una RAM de salida. Una LCD 16x2 muestra el centro
 elegido con los interruptores y el número de ciclos.
 
-* Tarjeta: **Spartan-3A/3AN Starter Kit** (XC3S700AN o XC3S700A, FGG484, 50 MHz), ver `ug334 (2).pdf`.
+* Tarjeta: **Spartan-3A/3AN Starter Kit** (la del laboratorio: XC3S700AN-FGG484, velocidad −5, 50 MHz), ver `ug334 (2).pdf`.
 * Herramienta: ISE (XST). Simulación: ISim o GHDL.
 * Límites: 2 ≤ D ≤ 10 dimensiones, 2 ≤ k ≤ 15 grupos, k < m ≤ 1024 puntos, coordenadas de
   10 bits en complemento a 2.
