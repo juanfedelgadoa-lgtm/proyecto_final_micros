@@ -5,19 +5,20 @@
 --   Línea 1:  C03 x01 = -512     centro j (interruptores), coordenada r (1..D)
 --   Línea 2:  T=001927803        ciclos de reloj del procesador
 --
+-- Carta ASM de 4 estados (docs/pseudoalgoritmo_asm.md, sección 5):
+--   s_espera  21 ms después del encendido.
+--   s_orden   órdenes de arranque n = 1..7: 38 38 38 38 06 0C 01 (8 bits y
+--             2 líneas, avance a la derecha, pantalla encendida, borrar).
+--   s_dir     dirección de la línea: 80h (línea 1) o C0h (línea 2). En sus
+--             primeros 32 ciclos convierte a decimal el número de esa línea.
+--   s_car     carácter de la posición n = {línea, columna}; la LCD avanza sola
+--             a la columna siguiente. Al terminar la línea vuelve a s_dir.
 -- El valor de la coordenada se lee de la RAM de salida en la posición {j, r}.
--- Pasos (registro n):
---   arranque (corre = '0'): n = 0 espera 21 ms; n = 1..7 escribe 38 38 38 38
---                           06 0C 01 (8 bits y 2 líneas, avance, encendido, borrar)
---   refresco (corre = '1'): n = {línea, columna(4), sub}; sub = 0 escribe la
---                           dirección DDRAM (80h + 40h*línea + columna) y
---                           sub = 1 escribe el carácter. 64 pasos por pantalla.
--- Tiempos con el contador cont (bits, sin constantes): E en alto en los ciclos
--- 16..31 de cada paso (320 ns); paso de arranque = 2^20 ciclos (21 ms);
--- paso de refresco = 2^11 ciclos (41 us).
--- Conversión a decimal: un solo convertidor "doble dabble" (32 desplazamientos)
--- convierte |coordenada| al empezar la línea 1 y T al empezar la línea 2, en
--- los primeros 32 ciclos del paso (mucho antes de escribir esos dígitos).
+--
+-- Tiempos con el contador cont (mismo reloj de 50 MHz, sin divisor):
+--   cada estado de escritura pone RS y DB al entrar, sube E en los ciclos
+--   16..31 (320 ns) y dura 2^11 ciclos (41 us); s_espera y s_orden duran
+--   2^20 ciclos (21 ms), más que lo que pide la LCD al arrancar y al borrar.
 -- =============================================================================
 library ieee;
 use ieee.std_logic_1164.all;
@@ -41,19 +42,26 @@ entity visualizador_lcd is
 end visualizador_lcd;
 
 architecture asm of visualizador_lcd is
-  signal cont  : std_logic_vector(20 downto 0);   -- tiempo dentro del paso
-  signal n     : std_logic_vector(5 downto 0);    -- paso
-  signal corre : std_logic;                       -- terminó el arranque
-  signal r     : std_logic_vector(3 downto 0);    -- coordenada mostrada (1..D)
-  signal bin   : std_logic_vector(31 downto 0);   -- número que se convierte
-  signal bcd   : std_logic_vector(35 downto 0);   -- 9 dígitos decimales
-  signal neg   : std_logic;                       -- la coordenada es negativa
 
-  signal fin_paso, e_i : std_logic;
-  signal adj           : std_logic_vector(35 downto 0);
-  signal pre, mag      : std_logic_vector(9 downto 0);
-  signal col, v, u, dig : std_logic_vector(3 downto 0);
+  type estados_asm is (s_espera, s_orden, s_dir, s_car);
+  signal st : estados_asm;
+
+  -- registros
+  signal cont : std_logic_vector(20 downto 0);    -- tiempo dentro del estado
+  signal n    : std_logic_vector(4 downto 0);     -- orden 1..7, luego {línea, columna}
+  signal r    : std_logic_vector(3 downto 0);     -- coordenada mostrada (1..D)
+  signal bin  : std_logic_vector(31 downto 0);    -- número que se convierte
+  signal bcd  : std_logic_vector(35 downto 0);    -- 9 dígitos decimales
+  signal neg  : std_logic;                        -- la coordenada es negativa
+  signal e_i  : std_logic;                        -- pulso E
+
+  -- combinacional
+  signal pulso, fin, carga, linea2 : std_logic;
+  signal adj                : std_logic_vector(35 downto 0);
+  signal pre, mag           : std_logic_vector(9 downto 0);
+  signal col, v, u, dig     : std_logic_vector(3 downto 0);
   signal c1, c2, car, orden : std_logic_vector(7 downto 0);
+
 begin
 
   -- ------------------------------------------------------------- |coordenada|
@@ -63,6 +71,7 @@ begin
   mag             <= dato xor (pre and (9 downto 0 => dato(9)));
 
   -- ------------------------------------------------------------- doble dabble
+  -- un paso: si un dígito vale 5 o más se le suma 3 (tabla), luego se desplaza
   a0 : entity work.ajuste_bcd port map (bcd( 3 downto  0), adj( 3 downto  0));
   a1 : entity work.ajuste_bcd port map (bcd( 7 downto  4), adj( 7 downto  4));
   a2 : entity work.ajuste_bcd port map (bcd(11 downto  8), adj(11 downto  8));
@@ -74,7 +83,7 @@ begin
   a8 : entity work.ajuste_bcd port map (bcd(35 downto 32), adj(35 downto 32));
 
   -- ------------------------------------------------------------- caracteres
-  col <= n(4 downto 1);
+  col <= n(3 downto 0);
 
   -- dos dígitos de j (columnas 1, 2) o de r (columnas 5, 6)
   v <= grupo when col(2) = '0' else r;
@@ -117,45 +126,58 @@ begin
     x"20"       when "1011" | "1100" | "1101" | "1110" | "1111",
     "0011" & dig when others;
 
-  car <= c2 when n(5) = '1' else c1;
+  car <= c2 when n(4) = '1' else c1;
 
-  -- órdenes de arranque y de dirección
+  -- órdenes de arranque
   with n(2 downto 0) select orden <=
     x"06" when "101",
     x"0C" when "110",
     x"01" when "111",
     x"38" when others;
 
-  lcd_db <= car when corre = '1' and n(0) = '1' else
-            '1' & n(5) & "00" & n(4 downto 1) when corre = '1' else
-            orden;
-  lcd_rs <= corre and n(0);
+  -- ------------------------------------------------------------- salidas (Moore)
+  lcd_db <= orden            when st = s_orden else
+            '1' & n(4) & "000000" when st = s_dir else   -- 80h o C0h
+            car;
+  lcd_rs <= '1' when st = s_car else '0';
   lcd_rw <= '0';
   lcd_e  <= e_i;
   dir    <= grupo & r;
 
-  fin_paso <= cont(11) when corre = '1' else cont(20);
+  -- condiciones de tiempo
+  pulso  <= '1' when cont(20 downto 5) = "0000000000000000" and cont(4) = '1' else '0';
+  fin    <= cont(20) when st = s_espera or st = s_orden else    -- 2^20 ciclos = 21 ms
+            cont(11);                                           -- 2^11 ciclos = 41 us
+  -- empieza una línea: se carga el número que se va a convertir
+  carga  <= '1' when fin = '1' and ((st = s_orden and n(2 downto 0) = "111") or
+                                    (st = s_car and n(3 downto 0) = "1111")) else '0';
+  linea2 <= '1' when st = s_car and n(4) = '0' else '0';        -- la que sigue es la 2
 
   -- ------------------------------------------------------------- carta ASM
   process (clk, rst)
   begin
     if rst = '1' then
-      cont  <= (others => '0');
-      n     <= "000000";
-      corre <= '0';
-      r     <= "0001";
-      e_i   <= '0';
+      st   <= s_espera;
+      cont <= (others => '0');
+      n    <= "00000";
+      r    <= "0001";
+      e_i  <= '0';
     elsif clk'event and clk = '1' then
 
-      -- E en alto en los ciclos 16..31 del paso (no en la espera inicial)
-      if cont(20 downto 5) = "0000000000000000" and cont(4) = '1' and
-         (corre = '1' or n(2 downto 0) /= "000") then
+      if fin = '1' then                           -- fin del estado
+        cont <= (others => '0');
+      else
+        cont <= cont + 1;
+      end if;
+
+      -- E en alto en los ciclos 16..31 de cada escritura
+      if st /= s_espera and pulso = '1' then
         e_i <= '1';
       else
         e_i <= '0';
       end if;
 
-      -- coordenada siguiente (1..D)
+      -- BTN_EAST: coordenada siguiente (1..D)
       if siguiente = '1' then
         if r >= num_d then
           r <= "0001";
@@ -164,32 +186,47 @@ begin
         end if;
       end if;
 
-      -- convertidor: 32 desplazamientos al empezar cada línea
-      if corre = '1' and n(4 downto 0) = "00000" and cont(11 downto 5) = "0000000" then
+      -- convertidor: 32 desplazamientos en los primeros ciclos de s_dir
+      if carga = '1' then
+        bcd <= (others => '0');
+        if linea2 = '1' then
+          bin <= "00000" & t_ciclos;              -- línea 2: T
+        else
+          bin <= "0000000000000000000000" & mag;  -- línea 1: |coordenada|
+          neg <= dato(9);
+        end if;
+      elsif st = s_dir and cont(11 downto 5) = "0000000" then
         bcd <= adj(34 downto 0) & bin(31);
         bin <= bin(30 downto 0) & '0';
       end if;
 
-      if fin_paso = '1' then
-        cont <= (others => '0');
-        if corre = '0' and n(2 downto 0) = "111" then
-          corre <= '1';
-          n     <= "000000";
-        else
-          n <= n + 1;
-        end if;
-        if n(4 downto 0) = "11111" or corre = '0' then   -- empieza una línea: cargar
-          bcd <= (others => '0');
-          if n(5) = '1' or corre = '0' then
-            bin <= "0000000000000000000000" & mag;        -- línea 1: |coordenada|
-            neg <= dato(9);
-          else
-            bin <= "00000" & t_ciclos;                    -- línea 2: T
+      case st is
+        when s_espera =>                          -- espera de encendido
+          if fin = '1' then
+            n  <= "00001";
+            st <= s_orden;
           end if;
-        end if;
-      else
-        cont <= cont + 1;
-      end if;
+        when s_orden =>                           -- orden de arranque n
+          if fin = '1' then
+            if n(2 downto 0) = "111" then         -- última orden
+              n  <= "00000";
+              st <= s_dir;
+            else
+              n <= n + 1;
+            end if;
+          end if;
+        when s_dir =>                             -- dirección de la línea
+          if fin = '1' then
+            st <= s_car;
+          end if;
+        when s_car =>                             -- carácter de la posición n
+          if fin = '1' then
+            n <= n + 1;
+            if n(3 downto 0) = "1111" then        -- fin de la línea
+              st <= s_dir;
+            end if;
+          end if;
+      end case;
     end if;
   end process;
 

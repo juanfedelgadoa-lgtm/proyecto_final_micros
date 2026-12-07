@@ -211,10 +211,10 @@ La simulación da los mismos centros con T = 224 ciclos.
 
 ## 9. Visualizador (LCD)
 
-`visualizador_lcd.vhd` es una carta ASM con un contador de tiempo `cont` y un paso `n`:
+`visualizador_lcd.vhd` es una carta ASM de 4 estados (`s_espera`, `s_orden`, `s_dir`, `s_car`) con un contador de tiempo `cont` y un índice `n`. El pseudoalgoritmo y la carta están en [`pseudoalgoritmo_asm.md`](pseudoalgoritmo_asm.md), sección 5.
 
 * Arranque: espera 21 ms y escribe `38 38 38 38 06 0C 01` (bus de 8 bits, 2 líneas, avance a la derecha, pantalla encendida, borrar), cada una con 21 ms de espera.
-* Refresco: 64 pasos `{línea, columna, sub}`; en sub = 0 escribe la dirección DDRAM `80h + 40h·línea + columna` y en sub = 1 el carácter. E sube en los ciclos 16 … 31 de cada paso (320 ns, con 320 ns de preparación), cada paso dura 41 µs.
+* Refresco: por cada línea escribe la dirección (`80h` o `C0h`) y luego sus 16 caracteres; la LCD avanza sola de columna. Son 34 escrituras por pantalla (1,4 ms). E sube en los ciclos 16 … 31 de cada escritura (320 ns, con 320 ns de preparación) y cada escritura dura 41 µs.
 * Un solo convertidor binario → decimal ("doble dabble", 32 desplazamientos, tabla `ajuste_bcd`) convierte |coordenada| al empezar la línea 1 y T al empezar la línea 2. |coordenada| se obtiene sin sumador: se invierten los bits por encima del primer 1.
 * SW3 … SW0 eligen el centro; BTN_EAST avanza la coordenada (1 … D); `antirrebote.vhd` muestrea los botones cada 10,5 ms y da un pulso de un ciclo.
 
@@ -249,7 +249,7 @@ Estimación con GHDL + Yosys (`sim/estimar_xilinx.sh`, familia Spartan-3A). Es u
 | Bloque | LUT | Flip-flops | RAMB16 | Slices (cota) |
 |---|---|---|---|---|
 | Procesador `kmedoides` (con memorias) | 510 + 10 RAM16X1D | 178 | 12 | ≈ 265 |
-| Sistema completo | 854 + 10 RAM16X1D | 305 | 14 | ≈ 437 |
+| Sistema completo | 871 + 10 RAM16X1D | 305 | 14 | ≈ 446 |
 | XC3S700A disponible | 11 776 | 11 776 | 20 | 5 888 |
 
 XST (ISE) con `kmedoides` como entidad superior reporta en "HDL Synthesis Report": **5 Adders/Subtractors** (11-bit subtractor, 14-bit adder, dos 25-bit adder y 27-bit adder: la resta, `op2 + 1`, `(cnt or masc) + 1`, la suma con acarreo y `t + 1`), una FSM de 17 estados con codificación one-hot y 6 RAM inferidas (X y L aparecen dos veces porque tienen dos puertos de lectura; luego se unen en un bloque bipuerto cada una). El visualizador y el antirrebote tienen sus propios contadores de tiempo. El aviso `suma_ext<0> is assigned but never used` es esperado: ese bit solo sirve para meter el acarreo de entrada en la suma.

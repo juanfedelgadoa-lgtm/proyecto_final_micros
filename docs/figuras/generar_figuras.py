@@ -246,6 +246,113 @@ ARISTAS = [
     ("S16", "d16", ""), ("d16", "c16", "1"), ("d16", "S16", "0"), ("c16", "S1", ""),
 ]
 
+# ----------------------------------------------------------------------------- visualizador
+PSEUDO_LCD = [
+    (ROSA, [
+        (0, "E = 0"),
+        (0, "CONT = 0"),
+        (0, "MIENTRAS CONT < 2^20"),
+        (1, "[CONT = CONT + 1"),
+        (1, "]"),
+        (0, "N = 1"),
+        (0, "MIENTRAS N <= 7"),
+        (1, "[ESCRIBIR(ORDEN[N], RS = 0)"),
+        (1, "N = N + 1"),
+        (1, "]"),
+        (0, ""),
+        (0, "ORDEN[1..7] = 38 38 38 38 06 0C 01"),
+    ]),
+    (ROJO, [
+        (0, "MIENTRAS 1"),
+        (0, "[LINEA = 0"),
+        (0, "MIENTRAS LINEA <= 1"),
+        (1, "[SI LINEA = 0:"),
+        (2, "[BIN = |RAM[J,R]|"),
+        (2, "NEG = SIGNO DE RAM[J,R]"),
+        (2, "]"),
+        (1, "SI NO: BIN = T"),
+        ("sub", VERDE, [
+            (1, "[BCD = 0"),
+            (1, "CICLO 32 VECES"),
+            (2, "[CADA DIGITO DE BCD:"),
+            (3, "SI DIGITO >= 5: DIGITO = DIGITO + 3"),
+            (2, "BCD = BCD << 1 ; BCD(0) = BIN(31)"),
+            (2, "BIN = BIN << 1"),
+            (2, "]"),
+            (1, "]"),
+        ]),
+        (1, "ESCRIBIR(80h + 40h * LINEA, RS = 0)"),
+        (1, "COL = 0"),
+        (1, "MIENTRAS COL < 16"),
+        (2, "[ESCRIBIR(CARACTER(LINEA, COL), RS = 1)"),
+        (2, "COL = COL + 1"),
+        (2, "]"),
+        (1, "LINEA = LINEA + 1"),
+        (1, "]"),
+        (0, "]"),
+    ]),
+    (AZUL, [
+        (0, "ESCRIBIR(DATO, RS):"),
+        (0, "[LCD_DB = DATO ; LCD_RS = RS"),
+        (0, "CONT = 0"),
+        (0, "MIENTRAS CONT < FIN"),
+        (1, "[SI 16 <= CONT < 32: E = 1"),
+        (1, "SI NO: E = 0"),
+        (1, "CONT = CONT + 1"),
+        (1, "]"),
+        (0, "]"),
+        (0, ""),
+        (0, "FIN = 2^20 EN EL ARRANQUE (21 ms)"),
+        (0, "FIN = 2^11 EN EL REFRESCO (41 us)"),
+    ]),
+    (MORADO, [
+        (0, "EN TODO MOMENTO:"),
+        (0, "J = SW"),
+        (0, "SI SIGUIENTE = 1:"),
+        (1, "[SI R >= D: R = 1"),
+        (1, "SI NO: R = R + 1"),
+        (1, "]"),
+        (0, ""),
+        (0, "CARACTER(0, COL): C J x R = SIGNO BCD"),
+        (0, "CARACTER(1, COL): T = BCD"),
+    ]),
+]
+
+CARTA_LCD = [
+    ("S0", E, ["S0", "E = 0", "CONT ← CONT + 1"]),
+    ("d0", D, ["CONT = 2^20"]),
+    ("c0", C, ["CONT ← 0 ; N ← 1"]),
+    ("S1", E, ["S1", "LCD_DB = ORDEN[N] ; LCD_RS = 0", "E = 1 SI 16 ≤ CONT < 32", "CONT ← CONT + 1"]),
+    ("d1", D, ["CONT = 2^20"]),
+    ("d1b", D, ["N = 7"]),
+    ("c1a", C, ["CONT ← 0 ; N ← N + 1"]),
+    ("c1b", C, ["CONT ← 0 ; N ← 0 ; BCD ← 0", "BIN ← |RAM[J,R]| ; NEG ← SIGNO"]),
+    ("S2", E, ["S2", "LCD_DB = 80h + 40h·LÍNEA ; LCD_RS = 0", "E = 1 SI 16 ≤ CONT < 32", "CONT ← CONT + 1"]),
+    ("d2a", D, ["CONT < 32"]),
+    ("c2a", C, ["BCD ← AJUSTE(BCD) & BIN(31)", "BIN ← BIN << 1"]),
+    ("d2b", D, ["CONT = 2^11"]),
+    ("c2b", C, ["CONT ← 0"]),
+    ("S3", E, ["S3", "LCD_DB = CARÁCTER(LÍNEA, COL) ; LCD_RS = 1", "E = 1 SI 16 ≤ CONT < 32",
+               "CONT ← CONT + 1"]),
+    ("d3a", D, ["CONT = 2^11"]),
+    ("c3a", C, ["CONT ← 0 ; N ← N + 1"]),
+    ("d3b", D, ["COL = 15"]),
+    ("d3c", D, ["LÍNEA = 1"]),
+    ("c3c", C, ["BCD ← 0 ; BIN ← T"]),
+    ("c3d", C, ["BCD ← 0", "BIN ← |RAM[J,R]| ; NEG ← SIGNO"]),
+]
+
+ARISTAS_LCD = [
+    ("S0", "d0", ""), ("d0", "S0", "0"), ("d0", "c0", "1"), ("c0", "S1", ""),
+    ("S1", "d1", ""), ("d1", "S1", "0"), ("d1", "d1b", "1"),
+    ("d1b", "c1a", "0"), ("d1b", "c1b", "1"), ("c1a", "S1", ""), ("c1b", "S2", ""),
+    ("S2", "d2a", ""), ("d2a", "c2a", "1"), ("d2a", "d2b", "0"), ("c2a", "d2b", ""),
+    ("d2b", "S2", "0"), ("d2b", "c2b", "1"), ("c2b", "S3", ""),
+    ("S3", "d3a", ""), ("d3a", "S3", "0"), ("d3a", "c3a", "1"), ("c3a", "d3b", ""),
+    ("d3b", "S3", "0"), ("d3b", "d3c", "1"),
+    ("d3c", "c3c", "0"), ("d3c", "c3d", "1"), ("c3c", "S2", ""), ("c3d", "S2", ""),
+]
+
 # estado de la carta -> nombre en vhdl/kmedoides.vhd
 VHDL = {"S0": "s0", "S1": "s_cab1", "S2": "s_cab2", "S3": "s_lee1", "S4": "s_lee2",
         "S5": "s_cer", "S6": "s_cerf", "S7": "s_lis", "S8": "s_scan", "S9": "s_mc0",
@@ -258,4 +365,9 @@ if __name__ == "__main__":
         f.write(svg_taller.pseudoalgoritmo(PSEUDO))
     with open(os.path.join(AQUI, "asm_kmedoides.svg"), "w", encoding="utf-8") as f:
         f.write(svg_taller.carta_asm(CARTA, ARISTAS))
-    print("escritos: pseudoalgoritmo.svg, asm_kmedoides.svg")
+    with open(os.path.join(AQUI, "pseudo_visualizador.svg"), "w", encoding="utf-8") as f:
+        f.write(svg_taller.pseudoalgoritmo(PSEUDO_LCD))
+    with open(os.path.join(AQUI, "asm_visualizador.svg"), "w", encoding="utf-8") as f:
+        f.write(svg_taller.carta_asm(CARTA_LCD, ARISTAS_LCD))
+    print("escritos: pseudoalgoritmo.svg, asm_kmedoides.svg, pseudo_visualizador.svg, "
+          "asm_visualizador.svg")
