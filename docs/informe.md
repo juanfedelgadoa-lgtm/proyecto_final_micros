@@ -244,13 +244,25 @@ Ciclos por fase: cabecera 2; carga 2·m·D + 1; asignación (m − i₀)·(k·D 
 
 ## 11. Recursos
 
-Estimación con GHDL + Yosys (`sim/estimar_xilinx.sh`, familia Spartan-3A). Es una referencia; el número que cuenta es el del informe de XST/MAP en ISE.
+Resultados de ISE 14.7 (XST + MAP + PAR) del sistema completo `top_kmedoides`, dispositivo XC3S700AN-FGG484 con velocidad −5:
 
-| Bloque | LUT | Flip-flops | RAMB16 | Slices (cota) |
-|---|---|---|---|---|
-| Procesador `kmedoides` (con memorias) | 510 + 10 RAM16X1D | 178 | 12 | ≈ 265 |
-| Sistema completo | 871 + 10 RAM16X1D | 305 | 14 | ≈ 446 |
-| XC3S700A disponible | 11 776 | 11 776 | 20 | 5 888 |
+| Recurso | Optimization Goal: Area | Optimization Goal: Speed | Disponible |
+|---|---|---|---|
+| Slices ocupados | **446** (7 %) | 462 (7 %) | 5 888 |
+| Slice flip-flops | 297 (+10 en IOB) | 301 | 11 776 |
+| LUT de 4 entradas (lógica) | 789 | 818 | 11 776 |
+| LUT en total (con route-thru y RAM distribuida) | 848 | 876 | 11 776 |
+| RAMB16 | 14 (70 %) | 14 (70 %) | 20 |
+| IOB | 27 | 27 | 372 |
+| Mejor periodo después de Place & Route | 18,09 ns | 15,12 ns | 20 ns (50 MHz) |
+| Margen respecto a 20 ns | 1,91 ns | 4,88 ns | |
+| Sumadores/restadores (XST) | 5 | 5 | máximo 5 |
+
+*Area* usa 16 slices menos (3,5 %) a cambio de menos margen de tiempo. Con velocidad −5 los dos cumplen 50 MHz. Si el chip es −4 (más lento), hay que repetir Place & Route: con *Area* el margen de 1,91 ns puede no alcanzar, y entonces se usa *Speed*.
+
+Los 14 bloques RAMB16 son: 10 de X, 1 de G, 1 de L, 1 de la RAM de salida y 1 de la ROM de prueba. C usa 20 LUT como RAM distribuida.
+
+Estimación previa con GHDL + Yosys (`sim/estimar_xilinx.sh`), solo como referencia: procesador ≈ 510 LUT, 178 flip-flops, 12 RAMB16 (≈ 265 slices).
 
 XST (ISE) con `kmedoides` como entidad superior reporta en "HDL Synthesis Report": **5 Adders/Subtractors** (11-bit subtractor, 14-bit adder, dos 25-bit adder y 27-bit adder: la resta, `op2 + 1`, `(cnt or masc) + 1`, la suma con acarreo y `t + 1`), una FSM de 17 estados con codificación one-hot y 6 RAM inferidas (X y L aparecen dos veces porque tienen dos puertos de lectura; luego se unen en un bloque bipuerto cada una). El visualizador y el antirrebote tienen sus propios contadores de tiempo. El aviso `suma_ext<0> is assigned but never used` es esperado: ese bit solo sirve para meter el acarreo de entrada en la suma.
 

@@ -66,9 +66,17 @@ combinacional, 300 de estrés y la prueba del sistema con la LCD.
 | grande_agrupado | 1024 | 4 | 8 | 1 162 226 |
 | grande_aleatorio | 1024 | 10 | 15 | 1 929 818 |
 
-Recursos estimados con Yosys para Spartan-3A (referencia; el dato oficial es el de ISE):
-procesador ≈ 510 LUT, 178 flip-flops, 12 RAMB16 (≈ 265 slices); sistema completo ≈ 871 LUT,
-305 flip-flops, 14 RAMB16 (≈ 446 slices de 5 888). XST reporta 5 Adders/Subtractors en `kmedoides`.
+Recursos en ISE 14.7 (sistema completo, XC3S700AN-FGG484 −5, después de MAP y PAR):
+
+| | Area | Speed |
+|---|---|---|
+| Slices | **446** de 5 888 | 462 |
+| Flip-flops | 297 | 301 |
+| LUT de 4 entradas | 789 | 818 |
+| RAMB16 | 14 de 20 | 14 |
+| Mejor periodo | 18,09 ns | 15,12 ns |
+
+XST reporta 5 Adders/Subtractors y la FSM de 17 estados del procesador.
 
 ## Simular con GHDL
 
