@@ -4,9 +4,11 @@ Formato del Taller 6: primero el pseudoalgoritmo por bloques de colores y luego
 su traducción a la carta ASM. La carta corresponde a `vhdl/kmedoides.vhd`: cada
 estado de la carta es un estado del `case st` y dura un ciclo de reloj.
 
-Las figuras están en `docs/figuras/` (`.png` para el informe, `.svg` para
-ampliar sin perder calidad) y se regeneran con
-`python3 docs/figuras/generar_figuras.py`.
+Las figuras están en `docs/figuras/`: cada una es un archivo de draw.io
+(`.drawio`, se abre y edita en https://app.diagrams.net) con su `.png` exportado.
+Los `.drawio` se regeneran con `python3 docs/figuras/generar_figuras.py`.
+Colores de la carta: estados en azul, decisiones en amarillo y asignaciones
+condicionales en verde.
 
 ## 1. Pseudoalgoritmo
 

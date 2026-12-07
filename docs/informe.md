@@ -26,57 +26,19 @@ Tarjeta: **Spartan-3A/3AN Starter Kit** (UG334). La del laboratorio tiene el XC3
 
 ## 2. Caja negra
 
-```
-                 +---------------------------+
-  clk ---------->|                           |---> x(13:0)        dirección de la ROM
-  rst ---------->|                           |---> leer_rom
-  inicio ------->|        kmedoides          |<--- y(17:0)        dato de la ROM
-                 |                           |---> dir_ram(7:0)   {j, r}
-                 |                           |---> hab_ram        habilitador general
-                 |                           |---> we_ram         escritura de una posición
-                 |                           |<--> datos_ram(9:0) bus de datos de la RAM
-                 |                           |---> final
-                 |                           |---> t_ciclos(26:0) ciclos contados
-                 |                           |---> num_k(3:0), num_d(3:0)
-                 +---------------------------+
-```
+![Caja negra del procesador](figuras/caja_negra.png)
 
 `hab_ram` está en 1 desde el primer ciclo con `leer_rom = 1` hasta el ciclo de la última escritura; `t_ciclos` cuenta exactamente esos ciclos (27 bits: hasta 2,68 s a 50 MHz). Con `hab_ram = 0` el procesador suelta `datos_ram` (`'Z'`) y la RAM lo conduce.
 
 Sistema en la tarjeta (`top_kmedoides.vhd`, tres bloques más memorias):
 
-```
- BTN_NORTH, BTN_EAST --> [antirrebote] --inicio--> [kmedoides] <--x/y--> [rom_datos]
-                                     \--siguiente--+      |  hab, we, dir, datos
- SW3..0 -----------------------------------------> [visualizador_lcd] <--> [ram_salida]
-                                                          |
-                                                  LCD_E, LCD_RS, LCD_RW, LCD_DB(7:0)
- BTN_SOUTH = reset          LED0 final, LED1 hab_ram, LED2 leer_rom, LED7..4 = k
-```
+![Diagrama de bloques del sistema](figuras/sistema.png)
 
 La dirección de la RAM la pone el procesador mientras `hab_ram = 1` y el visualizador cuando `hab_ram = 0`.
 
 ## 3. Caja gris (camino de datos del procesador)
 
-```
-          y(9:0)
-            |                 +--------- banco C (16x10, lectura asíncrona) ---------+
-            v                 |  C[h] (cercano) / C[j] (medoide, salida)             |
-   +-----------------+  A: {i | L[u] | C[j], r}                                      |
-   |  X 16384 x 10   |<------------------------------------------------------+      |
-   |  bipuerto       |  B: {C[h] | L[t], r}                                   |      |
-   +-----------------+<---------------------------------------------+       |      |
-        qa |  qb |                                                  |       |      |
-           v     v                                                  |       |      |
-        U4: dif = qa - qb (11 bits) --> |dif| = (dif xor s) + s     |       |      |
-                                   |                                |       |      |
-        U5: suma = (acc | 0) + |dif| ---> acc (24) ---> menor = acc < best  |      |
-                                                   \--> best (24), win (10) |      |
-   G 1024x4 (etiquetas)   L 1024x10 (lista del grupo) ---- L[u], L[t] ------+      |
-   U3: cnt = {a, b, c} con máscara  -------------------------------- índices ------+
-   U2: aux + 1 (x de la ROM / último de la lista) o j + 1
-   U1: t + 1
-```
+![Caja gris del procesador](figuras/caja_gris.png)
 
 Registros del procesador (178 flip-flops en la estimación): `st`, `t` (27), `cnt` (25), `aux` (14), `nk`, `nd` (4 c/u), `nm` (11), `j` (4), `acc`, `best` (24 c/u), `win` (10), `h1`, `h2` (4 c/u), banderas `v1 f1 l1 l2 poda cambio`.
 

@@ -1,24 +1,29 @@
-"""Genera las figuras del pseudoalgoritmo y de la carta ASM con el formato del
-Taller 6 (recuadros de color para el pseudoalgoritmo; carta en una columna con
-cajas de estado, decisión y asignación condicional).
+"""Genera todas las figuras del informe como archivos de draw.io (.drawio).
 
-  pseudoalgoritmo.svg   pseudoalgoritmo
-  asm_kmedoides.svg     carta ASM (17 estados, S0 ... S16)
+  caja_negra.drawio            caja negra del procesador
+  sistema.drawio               diagrama de bloques del sistema en la tarjeta
+  caja_gris.drawio             camino de datos y unidad de control del procesador
+  pseudoalgoritmo.drawio       pseudoalgoritmo del procesador (formato Taller 6)
+  asm_kmedoides.drawio         carta ASM del procesador (17 estados, S0 ... S16)
+  pseudo_visualizador.drawio   pseudoalgoritmo del visualizador
+  asm_visualizador.drawio      carta ASM del visualizador (4 estados, S0 ... S3)
 
 Uso:  python3 docs/figuras/generar_figuras.py
-Los PNG se obtienen abriendo el SVG en el navegador o con cualquier conversor
-(Inkscape, rsvg-convert, ...).
+Cada .drawio se abre en https://app.diagrams.net (Archivo > Abrir desde >
+Dispositivo) y se exporta con Archivo > Exportar como > PNG. Los PNG de esta
+carpeta salieron así, con la biblioteca de draw.io.
 """
 import os
 
-import svg_taller
+import drawio
+from drawio import (AMARILLO, AZUL, BLANCO, CAFE, GRIS, MORADO, NARANJA, ROJO, ROSA, VERDE,
+                    ancho, caja_color, html_lineas)
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 
 # ----------------------------------------------------------------------------- pseudoalgoritmo
 # Cada columna: (color, items); item = (sangría, texto) o ("sub", color, items).
-ROSA, ROJO, AZUL, VERDE, AMARILLO, CAFE, MORADO = (
-    "#ff4dff", "#ff0000", "#2f4f9f", "#2e9a3e", "#f0c000", "#8b5a2b", "#7a3fb0")
+# color = (relleno, borde), de la paleta de draw.io (drawio.py).
 
 PSEUDO = [
     (ROSA, [
@@ -360,14 +365,184 @@ VHDL = {"S0": "s0", "S1": "s_cab1", "S2": "s_cab2", "S3": "s_lee1", "S4": "s_lee
         "S15": "s_sal2", "S16": "s_fin"}
 
 
+# ----------------------------------------------------------------------------- diagramas de bloques
+GRIS_TEXTO = "#4d4d4d"
+
+
+def bloque(f, x, y, w, h, titulo, color, sub=(), tam=12, **kw):
+    lineas = [(titulo, True)] + [(s, False) for s in sub]
+    return f.caja(x, y, w, h, html_lineas(lineas), caja_color(color, tam, borde=1.5, **kw))
+
+
+def puerto(f, caja, lado, c, nombre, tam=10):
+    """Nombre de un puerto dentro de una caja; c = y (lados izq./der.) o x (arriba/abajo)."""
+    x, y, w, h = f.geo[caja]
+    if lado == "i":
+        f.texto(x + 4, c - 8, nombre, tam, 16, caja)
+    elif lado == "d":
+        f.texto(x + w - 4, c - 8, nombre, tam, 16, caja, alinear="right")
+    elif lado == "a":
+        f.texto(c, y + 2, nombre, tam, 16, caja, alinear="center")
+    else:
+        f.texto(c, y + h - 18, nombre, tam, 16, caja, alinear="center")
+
+
+def fig_caja_negra():
+    f = drawio.Figura("caja_negra")
+    bx, by, bw, bh = 150, 20, 320, 440
+    b = f.caja(bx, by, bw, bh, html_lineas([("kmedoides", True), "procesador K-medoides (carta ASM)"]),
+               caja_color(AZUL, 13, borde=2, verticalAlign="top", spacingTop=8))
+    # (nombre, y, bus, descripción, tipo) ; tipo: entrada, salida o ambos
+    izq = [("clk", 80, False, "reloj de 50 MHz"),
+           ("rst", 112, False, "reinicio asíncrono"),
+           ("inicio", 144, False, "pulso de inicio"),
+           ("y(17:0)", 208, True, "palabra de la ROM")]
+    der = [("x(13:0)", 80, True, "dirección de la ROM", "s"),
+           ("leer_rom", 112, False, "lectura de la ROM", "s"),
+           ("dir_ram(7:0)", 176, True, "dirección {j, r} de la RAM", "s"),
+           ("hab_ram", 208, False, "habilitador general", "s"),
+           ("we_ram", 240, False, "escritura de la RAM", "s"),
+           ("datos_ram(9:0)", 272, True, "bus de datos (E/S)", "a"),
+           ("final", 336, False, "fin del proceso", "s"),
+           ("t_ciclos(26:0)", 368, True, "ciclos contados (T)", "s"),
+           ("num_k(3:0)", 400, True, "k leído de la ROM", "s"),
+           ("num_d(3:0)", 432, True, "D leído de la ROM", "s")]
+    largo = 125
+    for nombre, y, bus, desc in izq:
+        f.flecha([(bx - largo, y), (bx, y)], destino=b, grueso=2 if bus else 1)
+        f.texto(bx - largo / 2, y - 21, nombre, 12, 18, alinear="center")
+        f.texto(bx + 8, y - 9, desc, 11, 18, b, color=GRIS_TEXTO)
+    for nombre, y, bus, desc, tipo in der:
+        f.flecha([(bx + bw, y), (bx + bw + largo, y)], origen=b, grueso=2 if bus else 1, doble=(tipo == "a"))
+        f.texto(bx + bw + largo / 2, y - 21, nombre, 12, 18, alinear="center")
+        f.texto(bx + bw - 8, y - 9, desc, 11, 18, b, alinear="right", color=GRIS_TEXTO)
+    return f
+
+
+def fig_sistema():
+    f = drawio.Figura("sistema")
+    fpga = f.caja(100, 90, 680, 440, html_lineas([("FPGA XC3S700AN: top_kmedoides", True)]),
+                  caja_color(("#fafafa", "#666666"), 12, borde=1.5, dashed=1, align="left",
+                             verticalAlign="top", spacingLeft=8, spacingTop=4))
+    rom = bloque(f, 290, 120, 200, 50, "rom_datos", NARANJA, ["ROM de datos"])
+    anti = bloque(f, 120, 225, 110, 70, "antirrebote", MORADO, ["BTN_NORTH", "BTN_EAST"], tam=11)
+    km = bloque(f, 290, 220, 200, 170, "kmedoides", AZUL, ["procesador"], tam=13)
+    mux = bloque(f, 530, 228, 60, 44, "MUX", GRIS, [], tam=11)
+    ram = bloque(f, 630, 220, 130, 150, "ram_salida", NARANJA, ["256 × 10"], tam=12)
+    vis = bloque(f, 520, 405, 240, 105, "visualizador_lcd", VERDE, [], tam=12)
+    leds = f.caja(600, 10, 180, 62, html_lineas([("LED", True), "LED0 final · LED1 hab_ram",
+                                                  "LED2 leer_rom · LED7…4 k"]),
+                  caja_color(GRIS, 11, borde=1.5))
+    lcd = f.caja(560, 562, 200, 50, html_lineas([("LCD 16 × 2", True), "C00 x01 = -399 / T=000013473"]),
+                 caja_color(GRIS, 11, borde=1.5))
+    # puertos del procesador
+    for xp, n in ((330, "x"), (390, "leer_rom"), (450, "y")):
+        puerto(f, km, "a", xp, n)
+    puerto(f, km, "i", 245, "inicio")
+    for yp, n in ((250, "dir_ram"), (290, "hab_ram"), (320, "we_ram"), (350, "datos_ram")):
+        puerto(f, km, "d", yp, n)
+    puerto(f, km, "b", 340, "t_ciclos")
+    puerto(f, km, "b", 430, "num_d")
+    for yp, n in ((250, "dir"), (290, "hab"), (320, "we"), (350, "datos")):
+        puerto(f, ram, "i", yp, n)
+    for yp, n in ((425, "t_ciclos"), (448, "num_d"), (471, "siguiente"), (494, "grupo")):
+        puerto(f, vis, "i", yp, n)
+    puerto(f, vis, "a", 560, "dir")
+    puerto(f, vis, "a", 720, "dato")
+    # ROM <-> procesador
+    f.flecha([(330, 220), (330, 170)], km, rom, grueso=2)
+    f.flecha([(390, 220), (390, 170)], km, rom)
+    f.flecha([(450, 170), (450, 220)], rom, km, grueso=2)
+    # botones
+    for yb, n in ((245, "BTN_NORTH"), (275, "BTN_EAST")):
+        f.flecha([(10, yb), (120, yb)], destino=anti)
+        f.texto(12, yb - 19, n, 11, 18)
+    for yb, n, s in ((345, "CLK_50MHZ", "clk"), (380, "BTN_SOUTH", "rst")):
+        f.flecha([(10, yb), (116, yb)])
+        f.texto(12, yb - 19, n, 11, 18)
+        f.texto(120, yb - 9, s + " (a todos los bloques)", 10, 18, color=GRIS_TEXTO)
+    f.flecha([(10, 494), (520, 494)], destino=vis, grueso=2)
+    f.texto(12, 494 - 19, "SW(3:0)", 11, 18)
+    f.flecha([(230, 245), (290, 245)], anti, km)
+    f.flecha([(230, 275), (270, 275), (270, 471), (520, 471)], anti, vis)
+    # procesador -> RAM y visualizador
+    f.flecha([(490, 250), (530, 250)], km, mux, grueso=2)
+    f.flecha([(590, 250), (630, 250)], mux, ram, grueso=2)
+    f.flecha([(490, 290), (630, 290)], km, ram)
+    f.flecha([(490, 320), (630, 320)], km, ram)
+    f.flecha([(490, 350), (630, 350)], km, ram, grueso=2, doble=True)
+    f.flecha([(340, 390), (340, 425), (520, 425)], km, vis, grueso=2)
+    f.flecha([(430, 390), (430, 448), (520, 448)], km, vis, grueso=2)
+    f.flecha([(720, 370), (720, 405)], ram, vis, grueso=2)
+    f.flecha([(560, 405), (560, 272)], vis, mux, grueso=2, saltos=True)
+    f.flecha([(490, 230), (510, 230), (510, 41), (600, 41)], km, leds, "final, hab_ram, leer_rom, num_k",
+             (506 - ancho("final, hab_ram, leer_rom, num_k", 10) / 2, 56), tam=10)
+    f.flecha([(640, 510), (640, 562)], vis, lcd, "E, RS, RW, DB(7:0)", (645 + ancho("E, RS, RW, DB(7:0)", 10) / 2 + 2, 536))
+    return f
+
+
+def fig_caja_gris():
+    f = drawio.Figura("caja_gris")
+    c1, c2, c3, w = 150, 380, 610, 180
+    ctrl = bloque(f, 135, 20, 685, 50, "Unidad de control", ROJO, ["carta ASM de 17 estados (S0 … S16)"])
+    dp = f.caja(135, 120, 685, 690, html_lineas([("Camino de datos", True)]),
+                caja_color(("#fafafa", "#666666"), 12, borde=1.5, dashed=1, align="left",
+                           verticalAlign="top", spacingLeft=8, spacingTop=4))
+    f.flecha([(230, 70), (230, 120)], ctrl, dp, grueso=3)
+    f.texto(240, 86, "control: escrituras, máscara, selección", 11, 18, color=GRIS_TEXTO)
+    f.flecha([(560, 120), (560, 70)], dp, ctrl, grueso=3)
+    f.texto(570, 86, "banderas: fin de lazo, menor, poda", 11, 18, color=GRIS_TEXTO)
+    rom = f.caja(10, 150, 100, 60, html_lineas([("ROM", True), "(externa)"]),
+                 caja_color(GRIS, 12, borde=1.5, dashed=1))
+    sal = f.caja(10, 500, 100, 80, html_lineas([("RAM de", True), ("salida", True), "(externa)"]),
+                 caja_color(GRIS, 12, borde=1.5, dashed=1))
+    u2 = bloque(f, c1, 150, w, 60, "U2: op2 + 1", AMARILLO, ["x, último + 1, j + 1"])
+    u3 = bloque(f, c2, 150, w, 60, "U3: (cnt or masc) + 1", AMARILLO, ["cnt = {a, b, c}"])
+    u1 = bloque(f, c3, 150, w, 60, "U1: t + 1", AMARILLO, ["t_ciclos (T)"])
+    ramg = bloque(f, c1, 260, w, 60, "RAM G (1024 × 4)", NARANJA, ["grupo de cada punto"])
+    raml = bloque(f, c2, 260, w, 60, "RAM L (1024 × 10)", NARANJA, ["miembros del grupo j"])
+    banc = bloque(f, c3, 260, w, 60, "Banco C (16 × 10)", NARANJA, ["medoides, lectura asíncrona"])
+    kdm = bloque(f, c1, 370, w, 70, "k, D, m", AZUL, ["cabecera de la ROM"])
+    mux = bloque(f, c2, 370, w, 70, "MUX de direcciones", GRIS, ["A: {i | L[u] | C[j], r}", "B: {C[h] | L[t], r}"])
+    ramx = bloque(f, c2, 490, w, 70, "RAM X (16384 × 10)", NARANJA, ["bipuerto, puertos A y B"])
+    u4 = bloque(f, c2, 610, w, 60, "U4: qa − qb", AMARILLO, ["diferencia (11 bits)"])
+    u5 = bloque(f, c3, 610, w, 60, "U5: acc + |dif|", AMARILLO, ["|dif| = (dif xor s) + s"])
+    best = bloque(f, c1, 720, w, 60, "best, win", AZUL, ["mejor costo y ganador"])
+    comp = bloque(f, c2, 720, w, 60, "acc < best", MORADO, ["comparador → menor"])
+    acc = bloque(f, c3, 720, w, 60, "acc (24 bits)", AZUL, ["acumulador"])
+
+    f.flecha([(c1, 180), (110, 180)], u2, rom, grueso=2, tam=11)
+    f.flecha([(80, 210), (80, 405), (c1, 405)], rom, kdm, "y(17:0)", (108, 395), grueso=2, tam=11)
+    f.flecha([(30, 210), (30, 470), (350, 470), (350, 505), (c2, 505)], rom, ramx, "y(9:0)", (190, 460), grueso=2, tam=11)
+    f.flecha([(c2, 180), (355, 180), (355, 405), (c2, 405)], u3, mux, grueso=2, tam=11)
+    f.flecha([(c2, 180), (355, 180), (355, 290), (c1 + w, 290)], u3, ramg, grueso=2, tam=11)
+    f.flecha([(465, 210), (465, 260)], u3, raml, "u, t", (482, 235), grueso=2, tam=11)
+    f.flecha([(465, 320), (465, 370)], raml, mux, "L[u], L[t]", (502, 345), grueso=2, tam=11)
+    f.flecha([(700, 320), (700, 405), (c2 + w, 405)], banc, mux, "C[h], C[j]", (650, 395), grueso=2, tam=11)
+    f.flecha([(470, 440), (470, 490)], mux, ramx, "A, B", (490, 465), grueso=2, tam=11)
+    f.flecha([(435, 560), (435, 610)], ramx, u4, "qa", (448, 585), grueso=2, tam=11)
+    f.flecha([(505, 560), (505, 610)], ramx, u4, "qb", (518, 585), grueso=2, tam=11)
+    f.flecha([(c2 + w, 640), (c3, 640)], u4, u5, "dif", (585, 630), grueso=2, tam=11)
+    f.flecha([(700, 670), (700, 720)], u5, acc, grueso=2, tam=11)
+    f.flecha([(c3 + w, 750), (805, 750), (805, 640), (c3 + w, 640)], acc, u5, grueso=2, tam=11)
+    f.flecha([(c3, 750), (c2 + w, 750)], acc, comp, grueso=2, tam=11)
+    f.flecha([(c1 + w, 750), (c2, 750)], best, comp, grueso=2, tam=11)
+    f.flecha([(c2, 540), (110, 540)], ramx, sal, "datos_ram = X[C[j], r]", (245, 530), grueso=2, tam=11)
+    return f
+
+
+SALIDAS = [
+    ("caja_negra", fig_caja_negra),
+    ("sistema", fig_sistema),
+    ("caja_gris", fig_caja_gris),
+    ("pseudoalgoritmo", lambda: drawio.pseudoalgoritmo("pseudoalgoritmo", PSEUDO)),
+    ("asm_kmedoides", lambda: drawio.carta_asm("asm_kmedoides", CARTA, ARISTAS)),
+    ("pseudo_visualizador", lambda: drawio.pseudoalgoritmo("pseudo_visualizador", PSEUDO_LCD)),
+    ("asm_visualizador", lambda: drawio.carta_asm("asm_visualizador", CARTA_LCD, ARISTAS_LCD)),
+]
+
+
 if __name__ == "__main__":
-    with open(os.path.join(AQUI, "pseudoalgoritmo.svg"), "w", encoding="utf-8") as f:
-        f.write(svg_taller.pseudoalgoritmo(PSEUDO))
-    with open(os.path.join(AQUI, "asm_kmedoides.svg"), "w", encoding="utf-8") as f:
-        f.write(svg_taller.carta_asm(CARTA, ARISTAS))
-    with open(os.path.join(AQUI, "pseudo_visualizador.svg"), "w", encoding="utf-8") as f:
-        f.write(svg_taller.pseudoalgoritmo(PSEUDO_LCD))
-    with open(os.path.join(AQUI, "asm_visualizador.svg"), "w", encoding="utf-8") as f:
-        f.write(svg_taller.carta_asm(CARTA_LCD, ARISTAS_LCD))
-    print("escritos: pseudoalgoritmo.svg, asm_kmedoides.svg, pseudo_visualizador.svg, "
-          "asm_visualizador.svg")
+    for nombre, hacer in SALIDAS:
+        hacer().guardar(os.path.join(AQUI, nombre + ".drawio"))
+    print("escritos:", ", ".join(n + ".drawio" for n, _ in SALIDAS))

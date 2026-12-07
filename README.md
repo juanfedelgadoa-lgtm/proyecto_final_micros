@@ -15,7 +15,10 @@ elegido con los interruptores y el número de ciclos.
 
 El informe completo (caja negra, caja gris, carta ASM, asignación de sumadores, prueba de
 escritorio, verificación, recursos, pasos en ISE y guía de sustentación) está en
-[`docs/informe.md`](docs/informe.md).
+[`docs/informe.md`](docs/informe.md). El informe corto para entregar, en Word y con
+espacios para las capturas de ISE/ISim y las fotos de la tarjeta, es
+[`docs/informe_final.docx`](docs/informe_final.docx) (se regenera con
+`python3 docs/generar_informe.py`; requiere `pip install python-docx pillow`).
 
 ## Archivos
 
@@ -33,6 +36,9 @@ escritorio, verificación, recursos, pasos en ISE y guía de sustentación) est�
 | `modelo/generar_rom_vhdl.py` | regenera `vhdl/rom_datos.vhd` con otro juego o un CSV |
 | `sim/tb_kmedoides.vhd`, `sim/tb_sistema.vhd` | bancos de prueba del procesador y del sistema |
 | `sim/simular.sh`, `sim/revisar_reglas.py`, `sim/estimar_xilinx.sh` | simulación con GHDL, revisión de reglas, estimación de recursos |
+| `docs/figuras/*.drawio`, `*.png` | figuras del informe en draw.io (editables en https://app.diagrams.net) y su PNG |
+| `docs/figuras/generar_figuras.py`, `drawio.py` | generan los `.drawio` (datos del pseudoalgoritmo y de las cartas ASM) |
+| `docs/generar_informe.py`, `docs/informe_final.docx` | informe corto en Word |
 
 ## Formato de la ROM y de la RAM de salida
 
