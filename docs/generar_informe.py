@@ -216,11 +216,15 @@ def tabla(encabezado, filas, anchos, tam=11):
     for j, a in enumerate(anchos):
         t.columns[j].width = Cm(a)
     for i, fila in enumerate([encabezado] + filas):
+        trpr = t.rows[i]._tr.get_or_add_trPr()
+        trpr.append(OxmlElement("w:cantSplit"))          # una fila no se parte entre dos hojas
+        if i == 0:
+            trpr.append(OxmlElement("w:tblHeader"))      # el encabezado se repite si la tabla sigue
         for j, valor in enumerate(fila):
             c = t.cell(i, j)
             c.width = Cm(anchos[j])
             p = c.paragraphs[0]
-            p.paragraph_format.keep_with_next = True
+            p.paragraph_format.keep_with_next = (i == 0) or None
             agregar(p, str(valor), negrita=(i == 0), tam=tam)
     parrafo()
     return t
@@ -346,6 +350,26 @@ def planteamiento():
             "de la RAM de salida dir_ram(7:0) = {~j~, ~r~}, su habilitador general hab_ram y su escritura we_ram; "
             "el bus de datos datos_ram(9:0), de entrada y salida; final; t_ciclos(26:0), los ciclos contados; y "
             "num_k y num_d, los valores de ~k~ y ~D~ leídos de la cabecera, que usa el visualizador.")
+    parrafo("El nombre y el tamaño de cada puerto del procesador se escogieron así:", seguir=True)
+    tabla(["Puerto", "Dir.", "Bits", "Por qué el nombre", "Por qué ese tamaño"], [
+        ["clk", "E", "1", "Reloj (clock), como en los ejemplos de clase", "Un bit; todo cambia en el flanco de subida"],
+        ["rst", "E", "1", "Reset: lleva la carta al estado S0", "Un bit, asíncrono"],
+        ["inicio", "E", "1", "Inicia el proceso", "Un pulso de un ciclo que entrega el antirrebote"],
+        ["x", "S", "14", "Puerto de dirección de la ROM, con el nombre que se le dio en clase",
+         "La última coordenada está en la dirección m·D = 1024 · 10 = 10 240, y 2¹³ = 8192 < 10 240 < 2¹⁴"],
+        ["leer_rom", "S", "1", "Habilitador de lectura de la ROM que pide la guía", "Un bit"],
+        ["y", "E", "18", "Puerto de dato de la ROM, con el nombre que se le dio en clase",
+         "La cabecera necesita k (4) + D (4) + m (10) = 18 bits; las coordenadas usan los bits 9 a 0"],
+        ["dir_ram", "S", "8", "Dirección de la RAM de salida", "{j (4), r (4)}: j llega a 14 y r a 10"],
+        ["hab_ram", "S", "1", "Habilitador general de la RAM de salida que pide la guía", "Un bit"],
+        ["we_ram", "S", "1", "Escritura de la RAM (write enable)", "Un bit"],
+        ["datos_ram", "E/S", "10", "Bus de datos único de la RAM de salida (inout)",
+         "Una coordenada: 10 bits en complemento a 2, la misma codificación de la ROM"],
+        ["final", "S", "1", "Fin del proceso", "Un bit"],
+        ["t_ciclos", "S", "27", "Tiempo (T) contado en ciclos de reloj", "El ancho del registro t (tabla de registros)"],
+        ["num_k, num_d", "S", "4", "Número de centros k y dimensión D leídos de la cabecera",
+         "k llega a 15 y D a 10: caben en 4 bits"],
+    ], [2.9, 1.2, 1.2, 8.3, 9.2], tam=10)
 
 
 def analisis_algoritmo():
@@ -366,33 +390,78 @@ def analisis_algoritmo():
         "**Terminación.** El proceso para cuando una fase completa (reasignación o medoides) no cambia nada. Como "
         "el centro anterior gana los empates, el costo total baja en cada ronda que sigue, así que no hace falta "
         "un tope de rondas.",
-        "**Hardware disponible.** Cinco memorias bipuerto: X (16 384 × 10, la coordenada ~r~ del dato ~i~ en la "
-        "dirección {~i~, ~r~}), G (1024 × 4, el grupo de cada dato), L (1024 × 10, los miembros del grupo en "
-        "curso), el banco C (16 × 10, el índice del medoide de cada grupo) y la RAM de salida (256 × 10, el "
-        "centro ~j~ en la dirección {~j~, ~r~}). Las direcciones se arman juntando bits, sin sumadores. Los "
-        "cinco sumadores/restadores son U1 a U5 (tabla siguiente); U3 recorre los lazos anidados con una "
-        "máscara: cuando un campo llega a su límite se llena de unos, el +1 lo vuelve 0 y el acarreo pasa al "
-        "campo siguiente.",
+        "**Hardware disponible.** Cinco memorias bipuerto (X, G, L, el banco C y la RAM de salida) y cinco "
+        "sumadores/restadores (U1 a U5), descritos en las tablas siguientes. Las direcciones de las memorias se "
+        "arman juntando bits, sin sumadores. U3 recorre los lazos anidados con una máscara: cuando un campo "
+        "llega a su límite se llena de unos, el +1 lo vuelve 0 y el acarreo pasa al campo siguiente.",
+        "**Nombres.** Las variables del pseudoalgoritmo van en mayúscula y sus registros en el VHDL en "
+        "minúscula, con el mismo nombre (t, j, acc, cambio, poda), una abreviatura (nk = número k, nm = número m, "
+        "cnt = contador, aux = auxiliar) o una palabra corta en inglés (best = mejor, win = ganador). Las "
+        "señales de estado se nombran por la pregunta que responden: a_es_m se lee «el campo a es m».",
     ], N_GUION, justificar=True)
     parrafo()
-    tabla(["Unidad", "Operación", "Bits", "Uso"], [
-        ["U1", "t + 1", "27", "Contador de ciclos T (mientras hab_ram = 1)"],
-        ["U2", "aux + 1  o  j + 1", "14", "Dirección de la ROM, último de la lista L y grupo j"],
-        ["U3", "(cnt or masc) + 1", "25", "Índices {i, r}, {i, h, r}, q, {u, p, r} y r de la salida"],
-        ["U4", "X[A] − X[B]", "11", "Diferencia de una coordenada"],
-        ["U5", "acc + |dif|", "24 + acarreo", "Acumula distancias y costos"],
-    ], [2.0, 4.0, 3.2, 10.6])
-    tabla(["Dato", "Bits", "Razón"], [
-        ["Coordenadas (ROM, X, RAM de salida)", "10", "Complemento a 2, de −512 a 511"],
-        ["Diferencia (U4)", "11", "Resta de dos valores de 10 bits: de −1023 a 1023"],
-        ["acc, mejor (U5)", "24", "Costo máximo: 1024 datos × 10 coordenadas × 1023 ≈ 1,05 × 10⁷ < 2²⁴"],
-        ["T (U1)", "27", "Hasta 2²⁷ ciclos, 2,68 s a 50 MHz"],
-        ["cnt (U3)", "25", "{a (11), b (10), c (4)}: i, q o u hasta 1024; h o p; r hasta 10"],
-        ["aux (U2), dirección de la ROM", "14", "Hasta m·D + 1 = 10 241 palabras"],
-        ["k, D, j", "4", "k de 2 a 15, D de 2 a 10, j de 0 a 14"],
-        ["m", "11", "Hasta 1024"],
-        ["Ganador (win)", "10", "Grupo (4 bits) en la asignación o índice de dato en el medoide"],
-    ], [6.4, 1.5, 11.9])
+    parrafo("Las cinco unidades funcionales y el porqué de su tamaño son:", seguir=True)
+    tabla(["Unidad", "Operación", "Bits", "Uso", "Por qué ese tamaño"], [
+        ["U1", "t + 1", "27", "Contador de ciclos T (mientras hab_ram = 1)", "El ancho del registro t"],
+        ["U2", "aux + 1  o  j + 1", "14", "Dirección de la ROM, último de la lista L y grupo j",
+         "El operando más ancho es la dirección de la ROM (14 bits); j entra con 10 ceros adelante"],
+        ["U3", "(cnt or masc) + 1", "25", "Índices {i, r}, {i, h, r}, q, {u, p, r} y r de la salida",
+         "El ancho de cnt = {a (11), b (10), c (4)}"],
+        ["U4", "X[A] − X[B]", "11", "Diferencia de una coordenada",
+         "Las coordenadas van de −512 a 511 y la diferencia de −1023 a 1023: se extiende el signo a 11 bits "
+         "para que la resta no se desborde"],
+        ["U5", "acc + |dif|", "24 + 1", "Acumula distancias y costos",
+         "El ancho de acc; el bit de más a la derecha mete el signo de dif como acarreo de entrada"],
+    ], [2.0, 3.3, 1.5, 6.8, 9.2], tam=10)
+    parrafo("Las memorias tienen el siguiente tamaño:", seguir=True)
+    tabla(["Memoria", "Tamaño", "Dirección", "Contenido", "Por qué ese tamaño"], [
+        ["X (ram_x)", "16 384 × 10", "{i (10), r (4)}", "Coordenada r del dato i",
+         "1024 datos × 16 posiciones (r de 4 bits; solo se usan 1 a 10) y 10 bits por coordenada. Con la "
+         "dirección i·D + r bastarían 10 240 palabras, pero se necesitaría un multiplicador o un sumador más. "
+         "Ocupa 10 RAMB16 de 16K × 1"],
+        ["G (ram_g)", "1024 × 4", "i (10)", "Grupo del dato i",
+         "Un grupo por dato (m ≤ 1024); el grupo va de 0 a 14 y cabe en 4 bits"],
+        ["L (ram_l)", "1024 × 10", "Posición en la lista (10)", "Índice de un miembro del grupo J",
+         "En el peor caso los 1024 datos quedan en un solo grupo; cada índice va de 0 a 1023 (10 bits). Tiene "
+         "dos puertos de lectura para leer L[U] y L[P] en el mismo ciclo"],
+        ["Banco C (banco_c)", "16 × 10", "j (4)", "Índice del dato que es el medoide del grupo j",
+         "k ≤ 15 da una dirección de 4 bits (16 posiciones, la 15 no se usa). Guarda el índice (10 bits) y no "
+         "las coordenadas, porque con {C[j], r} se leen de X. Son 160 bits y se leen en el mismo ciclo (lectura "
+         "asíncrona), así que quedan en 20 LUT y no gastan un RAMB16"],
+        ["RAM de salida (ram_salida)", "256 × 10", "{j (4), r (4)}", "Coordenada r del centro j",
+         "La dirección de 8 bits junta j y r (se usan hasta 15 × 10 = 150 posiciones). Cada palabra es una "
+         "coordenada de 10 bits en complemento a 2, la codificación de la ROM, como pide la guía"],
+        ["ROM de prueba (rom_datos)", "1024 × 18", "x(9:0)", "Cabecera y coordenadas",
+         "El juego «separados» usa 64 · 8 + 1 = 513 palabras; 1024 × 18 = 18 Kbit es justo un bloque RAMB16"],
+    ], [3.6, 2.6, 2.9, 4.4, 9.3], tam=10)
+    parrafo("Los registros del procesador, el porqué de su nombre y de su tamaño:", seguir=True)
+    tabla(["Registro", "Bits", "Por qué el nombre", "Por qué ese tamaño"], [
+        ["st", "17 estados", "Estado (state) de la carta, como en los ejemplos de clase",
+         "Bastan 5 bits (17 ≤ 32); XST eligió one-hot y usa 17 flip-flops"],
+        ["t", "27", "T: tiempo, contado en ciclos",
+         "Con los 1024 datos en un solo grupo y D = 10, una fase de medoides puede tomar 1024 · (1024 · 10 + 3) "
+         "≈ 1,05 × 10⁷ ciclos, y 2²⁴ ≈ 1,68 × 10⁷ no deja margen para varias rondas. 2²⁷ − 1 = 134 217 727 "
+         "(2,68 s) alcanza para unas 12 y tiene 9 dígitos, los que caben en la línea 2 de la LCD"],
+        ["cnt", "25", "Contador de los lazos anidados",
+         "{a (11), b (10), c (4)}: a es I, Q o U y llega a M = 1024 (11 bits); b es H o P, hasta 1023 (10 "
+         "bits); c es R, hasta 10 (4 bits)"],
+        ["aux", "14", "Auxiliar: tiene dos usos",
+         "Es DIR, la dirección de la ROM, hasta 10 240 (14 bits); en los medoides es ULT, hasta 1023 (10 "
+         "bits), y su bit 10 en 1 indica ULT = −1 (lista vacía)"],
+        ["nk, nd", "4", "Número k (centros) y número D (dimensión)", "k ≤ 15 y D ≤ 10"],
+        ["nm", "11", "Número m (datos)", "m llega a 1024 = 2¹⁰, que necesita 11 bits (en la ROM se escribe 0)"],
+        ["j", "4", "J: grupo en curso", "De 0 a 14"],
+        ["acc", "24", "Acumulador (ACC)",
+         "Costo máximo de un candidato: 1023 miembros × 10 coordenadas × 1023 ≈ 1,05 × 10⁷ < 2²⁴"],
+        ["best", "24", "Mejor (MEJOR) distancia o costo", "El ancho de acc; MÁX = 2²⁴ − 1, todos los bits en 1"],
+        ["win", "10", "Ganador (winner, GAN)", "Grupo (4 bits) en la asignación o índice de dato (10 bits) en el medoide"],
+        ["h1, h2", "4", "H atrasado 1 y 2 ciclos", "Número de centro; acompaña a su distancia por la tubería"],
+        ["v1", "1", "Válido, etapa 1: el término emitido entra a acc", "Un bit"],
+        ["f1", "1", "First, etapa 1: primera coordenada, acc parte de 0", "Un bit"],
+        ["l1, l2", "1", "Last, etapas 1 y 2: última coordenada; l2 = 1 es distancia completa", "Un bit"],
+        ["cambio", "1", "CAMBIO: algún dato o centro cambió en la fase", "Un bit"],
+        ["poda", "1", "PODA: el costo parcial ya no gana (se registra)", "Un bit"],
+    ], [2.0, 2.2, 7.8, 10.8], tam=10)
 
 
 def pseudoalgoritmo():
@@ -420,6 +489,44 @@ def pseudoalgoritmo():
         "El **rectángulo morado** escribe los centros en la RAM de salida, coordenada por coordenada, y termina "
         "con HAB = 0 y FINAL = 1.",
     ], N_RECTANGULOS)
+    parrafo()
+    parrafo("Las variables del pseudoalgoritmo representan lo siguiente:", seguir=True)
+    tabla(["Variable", "Qué representa", "Por qué el nombre", "En el VHDL"], [
+        ["FINAL", "1 cuando terminó el proceso", "Fin del proceso", "final"],
+        ["HAB", "Habilitador general de la RAM de salida; mientras vale 1 se cuenta T", "HABilitador", "hab_ram"],
+        ["INICIO", "Botón de inicio (pulso)", "Inicia el proceso", "inicio"],
+        ["T", "Ciclos de reloj del proceso", "Tiempo", "t"],
+        ["K", "Número de centros (grupos)", "La K de K-medoides (en la guía, l)", "nk"],
+        ["D", "Dimensión: coordenadas por dato", "Dimensión", "nd"],
+        ["M", "Número de datos", "La m de la guía", "nm"],
+        ["ROM[DIR], DIR", "Palabra de la ROM y su dirección", "DIRección", "y; x = aux"],
+        ["I", "Índice del dato x(i)", "La i de x(i) en la guía", "Campo a de cnt"],
+        ["R", "Coordenada del dato, de 1 a D", "La r de la distancia Manhattan", "Campo c de cnt"],
+        ["X[I,R]", "Coordenada R del dato I", "La x de los datos en la guía", "ram_x"],
+        ["C[J]", "Índice del dato que es el centro del grupo J", "Centro, c(j) en la guía", "banco_c"],
+        ["G[I]", "Grupo al que pertenece el dato I", "Grupo", "ram_g"],
+        ["I0", "Primer dato que se asigna: K en la primera pasada y 0 después", "I inicial (I cero)",
+         "Valor que se carga en el campo a de cnt"],
+        ["CAMBIO", "1 si en la fase algún dato cambió de grupo o algún centro se movió", "Hubo cambio", "cambio"],
+        ["H", "Centro con el que se compara el dato I", "Otra letra para no confundirlo con J, que recorre los "
+         "grupos en los medoides", "Campo b de cnt"],
+        ["ACC", "Distancia o costo parcial", "ACumulador", "acc"],
+        ["MEJOR, MÁX", "Menor distancia o costo encontrado; MÁX es su valor inicial", "Mejor; MÁXimo", "best"],
+        ["GAN", "Ganador: grupo más cercano o mejor candidato", "GANador", "win"],
+        ["J", "Grupo que se procesa", "La j de c(j) en la guía", "j"],
+        ["Q", "Dato que se revisa al armar la lista", "Otro índice de dato, porque I es el de la asignación",
+         "Campo a de cnt"],
+        ["L[ ], ULT", "Lista de los miembros del grupo J y posición del último (−1 si está vacía)", "Lista; ÚLTimo",
+         "ram_l; aux"],
+        ["U", "Posición en L del candidato a medoide L[U]", "Otro índice, porque M ya es el número de datos",
+         "Campo a de cnt"],
+        ["P", "Posición en L del miembro L[P] contra el que se mide el candidato", "Punto del grupo",
+         "Campo b de cnt"],
+        ["GANA", "ACC < MEJOR, o ACC = MEJOR si L[U] es el centro anterior C[J]", "El candidato todavía puede ganar",
+         "menor (con es_ant)"],
+        ["RAM[J,R]", "RAM de salida: coordenada R del centro J", "La RAM de la guía", "ram_salida"],
+        ["SALIR", "Etiqueta: salta a escribir la salida", "Sale de los lazos", "Paso a S14"],
+    ], [2.6, 8.6, 7.0, 4.6], tam=10)
 
 
 def carta_asm():
@@ -452,6 +559,30 @@ def carta_asm():
     parrafo("Las salidas hacia afuera son de tipo Moore: HAB_RAM = 1 en todos los estados menos S0 y S16, "
             "LEER_ROM = 1 de S1 a S4, WE_RAM = 1 en S15 y FINAL = 1 en S16. T suma 1 en cada ciclo con "
             "HAB_RAM = 1, así cuenta desde la primera lectura de la ROM hasta la última escritura en la RAM.")
+    parrafo("Además de las variables del pseudoalgoritmo, la carta usa estos nombres:", seguir=True)
+    tabla(["Nombre en el ASM", "Qué representa", "En el VHDL"], [
+        ["LEER_ROM", "Habilitador de lectura de la ROM", "leer_rom"],
+        ["WE_RAM", "Escritura de la RAM de salida (write enable)", "we_ram"],
+        ["AVANZA (I, R)", "R ← R + 1; si R = D, R ← 1 e I ← I + 1. Igual con (H, R) y (P, R)", "cnt ← sig (U3)"],
+        ["GAN*", "Ganador contando la última distancia del dato, que termina de sumarse en S6", "win_now"],
+        ["PODA", "GANA estuvo en 0 en el ciclo anterior", "poda"],
+        ["MOVIÓ", "El grupo no está vacío y GAN ≠ C[J]: el centro cambió", "movio"],
+        ["ESPERA", "Ciclo de espera: la memoria entrega el dato un ciclo después de la dirección", "s_cab1, s_lee1, s_md1, s_sal1"],
+    ], [3.4, 13.4, 6.0], tam=10)
+    parrafo("Y cada estado tiene en el VHDL un nombre corto de lo que hace:", seguir=True)
+    tabla(["Estado", "Nombre en el VHDL", "Por qué el nombre"], [
+        ["S0", "s0", "Estado inicial"],
+        ["S1, S2", "s_cab1, s_cab2", "Cabecera de la ROM, ciclos 1 y 2"],
+        ["S3, S4", "s_lee1, s_lee2", "Lee la ROM, ciclos 1 y 2"],
+        ["S5, S6", "s_cer, s_cerf", "Centro más cercano y fin del cercano (guarda G[I])"],
+        ["S7, S8", "s_lis, s_scan", "Lista vacía y recorrido (scan) de G"],
+        ["S9", "s_mc0", "Medoide: costo del candidato en 0"],
+        ["S10", "s_med", "Medoide: suma las distancias del candidato"],
+        ["S11, S12", "s_md1, s_md2", "Medoide: etapas 1 y 2 de la tubería"],
+        ["S13", "s_gf", "Grupo: fin (guarda C[J])"],
+        ["S14, S15", "s_sal1, s_sal2", "Salida, ciclos 1 y 2"],
+        ["S16", "s_fin", "Fin"],
+    ], [2.6, 5.0, 10.0], tam=10)
     parrafo("Con esta representación en diagrama ASM es posible identificar las señales de estado. Sin embargo, "
             "no es posible deducir el tamaño ni las especificaciones de la palabra de control, pues el "
             "microprocesador dedicado se describe en alto nivel: no hay un diseño de camino de datos del cual "
@@ -475,24 +606,56 @@ def caja_gris():
             "num_d(3:0) y las 15 señales de estado. Por dentro, el camino de datos tiene las memorias, las "
             "cinco unidades U1 a U5, el acumulador y el comparador de la sección 1:")
     figura("caja_gris.png", alto=11.5)
-    tabla(["Señal", "Pregunta en el ASM", "Estados que la usan"], [
-        ["inicio", "INICIO (entrada externa)", "S0, S16"],
-        ["a_es_m", "I = M, Q = M", "S3, S5, S8"],
-        ["c_es_1", "R = 1", "S4"],
-        ["l2", "DISTANCIA COMPLETA", "S5"],
-        ["menor", "ACC < MEJOR, GANA", "S5, S10, S12"],
-        ["b_es_k", "H = K", "S5"],
-        ["cambio", "CAMBIO = 0", "S5, S13"],
-        ["g_q ≠ win_now", "GAN* ≠ G[I]", "S6"],
-        ["g_es_j", "G[Q] = J", "S8"],
-        ["vacio", "ULT = −1", "S9, S13"],
-        ["poda", "PODA", "S10"],
-        ["c_es_d", "R = D", "S10, S15"],
-        ["b_es_n", "P = ULT", "S10"],
-        ["a_es_n", "U = ULT", "S10, S12"],
-        ["movio", "MOVIÓ", "S13"],
-        ["jmas_es_k", "J + 1 = K", "S13, S15"],
-    ], [4.0, 6.5, 4.5])
+    parrafo("Todas las señales de estado son de 1 bit, porque cada una responde una pregunta de sí o no:",
+            seguir=True)
+    tabla(["Señal", "Pregunta en el ASM", "Por qué el nombre", "Estados que la usan"], [
+        ["inicio", "INICIO (entrada externa)", "Entrada de inicio", "S0, S16"],
+        ["a_es_m", "I = M, Q = M", "El campo a de cnt es m", "S3, S5, S8"],
+        ["c_es_1", "R = 1", "El campo c es 1", "S4"],
+        ["l2", "DISTANCIA COMPLETA", "Last, etapa 2: la última coordenada ya entró a acc", "S5"],
+        ["menor", "ACC < MEJOR, GANA", "Salida del comparador «menor que»", "S5, S10, S12"],
+        ["b_es_k", "H = K", "El campo b es k", "S5"],
+        ["cambio", "CAMBIO = 0", "El registro cambio", "S5, S13"],
+        ["g_q ≠ win_now", "GAN* ≠ G[I]", "Lo leído de G (q) es distinto del ganador de ahora", "S6"],
+        ["g_es_j", "G[Q] = J", "Lo leído de G es j", "S8"],
+        ["vacio", "ULT = −1", "La lista está vacía", "S9, S13"],
+        ["poda", "PODA", "El registro poda", "S10"],
+        ["c_es_d", "R = D", "El campo c es d", "S10, S15"],
+        ["b_es_n", "P = ULT", "El campo b llega al último de los n miembros (n − 1)", "S10"],
+        ["a_es_n", "U = ULT", "El campo a llega al último de los n miembros (n − 1)", "S10, S12"],
+        ["movio", "MOVIÓ", "El centro del grupo se movió", "S13"],
+        ["jmas_es_k", "J + 1 = K", "j más 1 es k", "S13, S15"],
+    ], [3.4, 4.8, 10.4, 3.6], tam=10)
+    parrafo("Las señales internas del camino de datos conectan las unidades funcionales y las memorias. Los nombres "
+            "de las memorias siguen los puertos del modelo de RAM de clase (data, q, we, add, wr_add, rd_add):",
+            seguir=True)
+    tabla(["Señal", "Bits", "Qué es y por qué el nombre", "Por qué ese tamaño"], [
+        ["t_mas", "27", "t + 1 (U1): «t más uno»", "El ancho de t"],
+        ["op2, aux_mas", "14", "Operando de U2 (aux, o j con ceros adelante) y su resultado «aux más uno»", "El ancho de aux"],
+        ["masc", "25", "Máscara de U3: unos en los campos de cnt que llegaron a su límite", "El ancho de cnt"],
+        ["cnt_mas", "25", "(cnt or masc) + 1 (U3)", "El ancho de cnt"],
+        ["sig", "25", "Valor siguiente de cnt: cnt_mas con el bit 0 en 1 cuando R vuelve a empezar, porque R va de 1 a D",
+         "El ancho de cnt"],
+        ["dif", "11", "Diferencia X[A] − X[B] (U4)", "De −1023 a 1023"],
+        ["mag", "10", "Magnitud: dif xor su signo; |dif| = mag + signo", "La diferencia sin el bit de signo"],
+        ["base", "24", "Lo que se suma a |dif|: 0 en la primera coordenada (f1 = 1), si no acc", "El ancho de acc"],
+        ["suma_ext", "25", "Suma extendida (U5): (base & 1) + (mag & signo); el bit 0 mete el signo como acarreo",
+         "24 bits más el bit del acarreo"],
+        ["suma", "24", "suma_ext sin el bit 0: base + |dif|", "El ancho de acc"],
+        ["es_ant", "1", "«Es el anterior»: L[U] es el centro anterior C[J]; desempata a su favor", "Un bit"],
+        ["win_now", "4", "Ganador de ahora (GAN*): h2 si la última distancia es menor, si no win", "Número de grupo"],
+        ["salto, mc, mb", "1", "Saltar al siguiente valor del campo a; máscara del campo c y del campo b", "Un bit"],
+        ["medoide, hab", "1", "1 en los estados S9 a S13; habilitador interno (= hab_ram)", "Un bit"],
+        ["xa_add, xb_add", "14", "Dirección (address) de los puertos A y B de X", "{índice de dato (10), r (4)}"],
+        ["qa, qb", "10", "Dato leído (q) de los puertos A y B de X", "Una coordenada"],
+        ["la_add, lb_add", "10", "Direcciones de los puertos A y B de L", "Posición en la lista, de 0 a 1023"],
+        ["l_qa, l_qb", "10", "Datos leídos de L", "Índice de dato"],
+        ["g_add", "10", "Dirección de G (se escribe y se lee en la misma)", "Índice de dato"],
+        ["g_data, g_q", "4", "Dato que se escribe en G y dato leído", "Número de grupo"],
+        ["c_rd, c_wr", "4", "Direcciones de lectura (read) y escritura (write) de C", "Número de grupo"],
+        ["c_data, c_q", "10", "Dato que se escribe en C y dato leído", "Índice de dato"],
+        ["x_we, l_we, g_we, c_we", "1", "Escritura (write enable) de X, L, G y C", "Un bit"],
+    ], [4.0, 1.4, 11.2, 6.2], tam=10)
 
 
 def unidad_control():
@@ -547,6 +710,28 @@ def visualizador():
         "El **rectángulo morado** es lo que pasa en todo momento: J sale de los switches, BTN_EAST avanza R de 1 "
         "a D, y define los 16 caracteres de cada línea.",
     ], N_VISUALIZADOR)
+    parrafo("Las variables de este pseudoalgoritmo representan lo siguiente:", seguir=True)
+    tabla(["Variable", "Qué representa", "Por qué el nombre", "En el VHDL"], [
+        ["E", "Pulso de habilitación de la LCD", "Pin E (Enable) de la LCD", "lcd_e (registro e_i)"],
+        ["RS, LCD_RS", "0 = orden, 1 = carácter", "Pin RS (Register Select)", "lcd_rs"],
+        ["LCD_DB", "Bus de datos de la LCD", "Pines DB (Data Bus)", "lcd_db"],
+        ["CONT", "Tiempo dentro de la espera o de la escritura", "CONTador", "cont"],
+        ["FIN", "Duración: 2²⁰ ciclos en el arranque y 2¹¹ en el refresco", "Fin de la escritura", "fin"],
+        ["N", "Número de la orden (0 a 6) y luego la posición {LÍNEA, COL}", "Número", "n"],
+        ["ORDEN[N]", "Las 7 órdenes de arranque de la LCD", "Orden de configuración", "orden"],
+        ["ESCRIBIR(DATO, RS)", "Pone DATO en LCD_DB y RS y da el pulso E", "Escribe en la LCD", "Estados S1, S2 y S3"],
+        ["LÍNEA, COL", "Línea (0 o 1) y columna (0 a 15) de la LCD", "Línea; COLumna", "n(4); col = n(3:0)"],
+        ["BIN", "Número que se convierte a decimal", "BINario", "bin"],
+        ["NEG", "1 si la coordenada es negativa", "NEGativo", "neg"],
+        ["BCD, DIGITO", "Número en decimal (9 dígitos de 4 bits) y cada uno de sus dígitos", "Binary Coded Decimal",
+         "bcd; entradas de ajuste_bcd"],
+        ["CARACTER(LÍNEA, COL)", "Código ASCII del carácter de esa posición", "Carácter", "car (c1 y c2)"],
+        ["J", "Centro que se muestra (SW3..SW0)", "La J del procesador", "grupo"],
+        ["R, SIGUIENTE", "Coordenada que se muestra y pulso de BTN_EAST que la avanza", "La R del procesador; "
+         "coordenada siguiente", "r; siguiente"],
+        ["RAM[J,R], T, D", "Coordenada leída de la RAM de salida, ciclos del proceso y dimensión", "Igual que en el procesador",
+         "dato; t_ciclos; num_d"],
+    ], [3.8, 8.4, 5.4, 5.2], tam=10)
     parrafo("Ahora, traducimos el pseudoalgoritmo del visualizador al ASM", seguir=True)
     carta_por_columnas("asm_visualizador.png", 2, 2)
     parrafo("Como se puede observar, el ASM del visualizador tiene 4 estados: S0 espera el arranque, S1 escribe "
@@ -569,6 +754,30 @@ def visualizador():
             "de salida de 2⁷ × XX = 128 × XX bits (el estado y las 5 condiciones). Las unidades del visualizador "
             "son propias: los contadores CONT (21 bits), N (5 bits) y R (4 bits), y la tabla ajuste_bcd, que no "
             "es un sumador; no comparte los sumadores del procesador.")
+    parrafo("Las señales del visualizador, el porqué de su nombre y de su tamaño:", seguir=True)
+    tabla(["Señal", "Bits", "Por qué el nombre", "Por qué ese tamaño"], [
+        ["st", "4 estados", "Estado: s_espera, s_orden, s_dir (dirección de la línea) y s_car (carácter)",
+         "Bastan 2 bits; XST usó one-hot (4 flip-flops)"],
+        ["cont", "21", "Contador de tiempo", "La espera más larga es de 2²⁰ ciclos (21 ms): el bit 20 marca el fin"],
+        ["n", "5", "Número de orden o posición", "2 líneas × 16 columnas = 32 posiciones; las órdenes 0 a 6 usan n(2:0)"],
+        ["r", "4", "Coordenada que se muestra", "De 1 a D ≤ 10"],
+        ["bin", "32", "Binario que se convierte",
+         "T tiene 27 bits y se completa a 32 para hacer 32 desplazamientos, que se cuentan con cont(11:5) = 0 "
+         "(cont < 32) sin comparador"],
+        ["bcd, adj", "36", "BCD y BCD ajustado (+3 a los dígitos mayores que 4)",
+         "9 dígitos × 4 bits: T llega a 134 217 727, que tiene 9 dígitos"],
+        ["neg", "1", "Coordenada negativa", "Un bit"],
+        ["e_i", "1", "E interno: el pulso E sale de un registro, sin glitches", "Un bit"],
+        ["pre, mag", "10", "Prefijo (1 en los bits por encima del primer 1) y magnitud |coordenada|", "El ancho de la coordenada"],
+        ["col", "4", "Columna", "16 columnas"],
+        ["v, u", "4", "Valor de dos dígitos (j o r) y su dígito de unidades", "j ≤ 15 y r ≤ 10"],
+        ["dig", "4", "Dígito de T que va en esa columna", "Un dígito BCD"],
+        ["c1, c2, car, orden", "8", "Carácter de la línea 1, de la línea 2, el que se escribe y la orden",
+         "Código ASCII de 8 bits, el ancho del bus de la LCD"],
+        ["pulso, fin, carga, linea2, n_cero, n_mas", "1",
+         "E en los ciclos 16 a 31; fin de la escritura; cargar el número al empezar la línea; la línea que sigue "
+         "es la 2; N ← 0; N ← N + 1", "Un bit"],
+    ], [5.0, 1.8, 9.0, 7.0], tam=10)
 
 
 def sistema():
@@ -602,6 +811,21 @@ def sistema():
         ["antirrebote.vhd", "Antirrebote de BTN_NORTH y BTN_EAST", "std_logic_unsigned"],
         ["kmedoides.ucf", "Pines y restricción del reloj (PERIOD = 20 ns)", "—"],
     ], [6.2, 10.6, 4.2])
+    parrafo("Las señales del tope y del antirrebote son las siguientes:", seguir=True)
+    tabla(["Señal", "Bits", "Por qué el nombre", "Por qué ese tamaño"], [
+        ["CLK_50MHZ, BTN_SOUTH, BTN_NORTH, BTN_EAST, SW, LED, LCD_E, LCD_RS, LCD_RW, LCD_DB", "—",
+         "Los nombres de la tarjeta en el manual UG334; el archivo .ucf usa los mismos", "Los de la tabla de pines"],
+        ["rst", "1", "Reset (es BTN_SOUTH)", "Un bit"],
+        ["pulsos", "2", "Salida del antirrebote: pulsos(0) = inicio y pulsos(1) = siguiente", "Un bit por botón"],
+        ["dir_p, dir_v, dir", "8", "Dirección de la RAM que pone el procesador (p), la del visualizador (v) y la que "
+         "sale del MUX", "{j (4), r (4)}"],
+        ["x, y, leer_rom, hab_ram, we_ram, datos_ram, final, t_ciclos, num_k, num_d", "—",
+         "Los mismos nombres de los puertos del procesador", "Los mismos tamaños"],
+        ["cuenta (antirrebote)", "19", "Cuenta del tiempo entre muestras",
+         "2¹⁹ ciclos = 10,5 ms, más largo que el rebote del botón"],
+        ["m1, m2, m3 (antirrebote)", "2", "Muestra 1, muestra 2 y m2 atrasada un ciclo; pulso = m2 and not m3",
+         "Un bit por botón"],
+    ], [7.6, 1.4, 8.4, 5.4], tam=10)
 
 
 def resultados():
