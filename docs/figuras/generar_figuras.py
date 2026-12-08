@@ -1,6 +1,11 @@
 """Genera todas las figuras del informe como archivos de draw.io (.drawio).
 
+  caja_negra_top.drawio        caja negra del circuito completo en la FPGA
+  rom_formato.drawio           ejemplo de datos y organización de la ROM
   caja_negra.drawio            caja negra del procesador
+  uc_cd.drawio                 caja gris: unidad de control y camino de datos
+  uc_kmedoides.drawio          unidad de control estimada del procesador
+  uc_visualizador.drawio       unidad de control estimada del visualizador
   sistema.drawio               diagrama de bloques del sistema en la tarjeta
   caja_gris.drawio             camino de datos y unidad de control del procesador
   pseudoalgoritmo.drawio       pseudoalgoritmo del procesador (formato Taller 6)
@@ -13,6 +18,7 @@ Cada .drawio se abre en https://app.diagrams.net (Archivo > Abrir desde >
 Dispositivo) y se exporta con Archivo > Exportar como > PNG. Los PNG de esta
 carpeta salieron así, con la biblioteca de draw.io.
 """
+import html
 import os
 
 import drawio
@@ -531,8 +537,150 @@ def fig_caja_gris():
     return f
 
 
+def fig_caja_negra_top():
+    """Caja negra del circuito completo en la FPGA, con los elementos de la tarjeta."""
+    f = drawio.Figura("caja_negra_top")
+    bx, by, bw, bh = 300, 20, 300, 340
+    b = f.caja(bx, by, bw, bh, html_lineas([("top_kmedoides", True), "", "antirrebote", "kmedoides (procesador)",
+                                             "rom_datos y ram_salida", "visualizador_lcd", "",
+                                             "FPGA XC3S700AN-FGG484", "Spartan-3A/3AN Starter Kit"]),
+               caja_color(AZUL, 13, borde=2))
+    entradas = [("CLK_50MHZ", "reloj de 50 MHz", 60, "1"),
+                ("BTN_SOUTH", "reinicio (rst)", 125, "1"),
+                ("BTN_NORTH", "inicio", 190, "1"),
+                ("BTN_EAST", "coordenada siguiente", 255, "1"),
+                ("SW(3:0)", "centro que se muestra", 320, "4")]
+    salidas = [("LED(7:0)", ["LED0 final · LED1 hab_ram", "LED2 leer_rom · LED7…4 k"], 60, "8"),
+               ("LCD_E", ["pulso de habilitación"], 135, "1"),
+               ("LCD_RS", ["orden (0) o carácter (1)"], 195, "1"),
+               ("LCD_RW", ["escritura (siempre 0)"], 255, "1"),
+               ("LCD_DB(7:0)", ["bus de datos de la LCD"], 320, "8")]
+    for nombre, desc, y, bits in entradas:
+        e = f.caja(20, y - 24, 190, 48, html_lineas([(nombre, True), desc]), caja_color(GRIS, 12, borde=1.5))
+        f.flecha([(210, y), (bx, y)], e, b, grueso=2 if bits != "1" else 1)
+        f.texto(255, y - 22, "/" + bits, 11, 18, alinear="center")
+    for nombre, desc, y, bits in salidas:
+        alto = 24 + 16 * len(desc)
+        s = f.caja(690, y - alto / 2, 210, alto, html_lineas([(nombre, True)] + desc), caja_color(GRIS, 12, borde=1.5))
+        f.flecha([(bx + bw, y), (690, y)], b, s, grueso=2 if bits != "1" else 1)
+        f.texto(645, y - 22, "/" + bits, 11, 18, alinear="center")
+    return f
+
+
+def fig_rom_formato():
+    """a) juego de datos de ejemplo y b) cómo queda guardado en la ROM."""
+    f = drawio.Figura("rom_formato")
+    f.caja(20, 110, 270, 110, html_lineas([("X = { (0, 0), (2, 0), (4, 0), (5, 0), (6, 0) }", False), "",
+                                            "m = 5 datos,  D = 2,  k = 2"]),
+           caja_color(AZUL, 13, borde=1.5))
+    f.texto(155, 240, "a)", 13, 20, alinear="center", negrita=True)
+    x0, w1, w2, w3, fila = 420, 70, 70, 120, 26
+    wt = w1 + w2 + w3
+    y0 = 40
+    for xc, wc, t in ((x0, w1, "17 : 14"), (x0 + w1, w2, "13 : 10"), (x0 + w1 + w2, w3, "9 : 0")):
+        f.texto(xc + wc / 2, y0 - 22, t, 10, 18, alinear="center", color=GRIS_TEXTO)
+    for xc, wc, t in ((x0, w1, "k = 2"), (x0 + w1, w2, "D = 2"), (x0 + w1 + w2, w3, "m = 5")):
+        f.caja(xc, y0, wc, fila, html.escape(t), caja_color(NARANJA, 12, borde=1.5))
+    f.texto(x0 - 10, y0 + 4, "0h", 12, 18, alinear="right")
+    datos = [(0, 0), (2, 0), (4, 0), (5, 0), (6, 0)]
+    n = 0
+    for i, punto in enumerate(datos, start=1):
+        for r, v in enumerate(punto, start=1):
+            n += 1
+            y = y0 + n * fila
+            f.caja(x0, y, wt, fila, html.escape("x(%d,%d) = %d" % (i, r, v)),
+                   caja_color(("#ffffff" if i % 2 else "#f5f5f5", "#000000"), 12, borde=1))
+            f.texto(x0 - 10, y + 4, "%Xh" % n, 12, 18, alinear="right")
+    f.texto(x0 + wt + 14, y0 + 4, "cabecera", 11, 18, color=GRIS_TEXTO)
+    f.texto(x0 + wt + 14, y0 + fila + 4, "coordenadas, dato a dato", 11, 18, color=GRIS_TEXTO)
+    f.texto(x0 + wt + 14, y0 + 2 * fila + 4, "(complemento a 2, bits 9 : 0)", 11, 18, color=GRIS_TEXTO)
+    f.texto(x0 + wt / 2, y0 + (n + 1) * fila + 14, "b)", 13, 20, alinear="center", negrita=True)
+    return f
+
+
+def fig_uc_cd():
+    """Caja gris del procesador: unidad de control y camino de datos."""
+    f = drawio.Figura("uc_cd")
+    uc = bloque(f, 200, 120, 210, 200, "UNIDAD DE CONTROL", ROJO, ["", "17 estados (S0 … S16)", "tipo Mealy"], tam=13)
+    cd = bloque(f, 620, 120, 230, 200, "CAMINO DE DATOS", AZUL,
+                ["", "memorias X, G, L y C", "U1 … U5", "registros y comparadores"], tam=13)
+    ini = f.caja(255, 20, 100, 40, html_lineas([("inicio", True)]), caja_color(GRIS, 12, borde=1.5))
+    f.flecha([(305, 60), (305, 120)], ini, uc)
+    f.texto(318, 78, "/1", 11, 18)
+    for y, n in ((175, "clk"), (265, "rst")):
+        e = f.caja(40, y - 20, 90, 40, html_lineas([(n, True)]), caja_color(GRIS, 12, borde=1.5))
+        f.flecha([(130, y), (200, y)], e, uc)
+    sal = f.caja(195, 390, 220, 56, html_lineas([("hab_ram, leer_rom,", True), ("we_ram, final", True)]),
+                 caja_color(GRIS, 12, borde=1.5))
+    f.flecha([(305, 320), (305, 390)], uc, sal)
+    f.texto(318, 345, "/4", 11, 18)
+    f.flecha([(410, 185), (620, 185)], uc, cd, grueso=3)
+    f.texto(515, 160, "palabra de control (XX bits)", 11, 18, alinear="center")
+    f.flecha([(620, 260), (410, 260)], cd, uc, grueso=3)
+    f.texto(515, 266, "señales de estado (15 bits)", 11, 18, alinear="center")
+    ent = f.caja(630, 20, 100, 40, html_lineas([("y(17:0)", True)]), caja_color(GRIS, 12, borde=1.5))
+    f.flecha([(680, 60), (680, 120)], ent, cd, grueso=2)
+    f.texto(693, 78, "/18", 11, 18)
+    rel = f.caja(750, 20, 100, 40, html_lineas([("clk, rst", True)]), caja_color(GRIS, 12, borde=1.5))
+    f.flecha([(800, 60), (800, 120)], rel, cd)
+    for k, (n, bits) in enumerate((("x(13:0)", "14"), ("dir_ram(7:0)", "8"), ("datos_ram(9:0)", "10"),
+                                   ("t_ciclos(26:0)", "27"), ("num_k(3:0)", "4"), ("num_d(3:0)", "4"))):
+        y = 140 + 32 * k
+        s = f.caja(940, y - 14, 140, 28, html_lineas([(n, True)]), caja_color(GRIS, 11, borde=1.5))
+        f.flecha([(850, y), (940, y)], cd, s, grueso=2, doble=(n.startswith("datos")))
+        f.texto(895, y - 19, "/" + bits, 10, 16, alinear="center")
+    return f
+
+
+def fig_uc(nombre, cond_e, n_e, rom_e, n_estado, rom_s, cond_s, n_s, salidas):
+    """Unidad de control estimada: ROM de entrada, registro de estado y ROM de salida."""
+    f = drawio.Figura(nombre)
+    ce = bloque(f, 30, 20, 260, 86, "CONDICIONES", AMARILLO, cond_e, tam=12)
+    re_ = bloque(f, 30, 170, 260, 80, "ROM DE ENTRADA", NARANJA, rom_e + ["D = estado siguiente"], tam=12)
+    reg = bloque(f, 390, 170, 180, 80, "REGISTRO DE ESTADO", AZUL, ["%d flip-flops D" % n_estado, "clk / rst"], tam=12)
+    rs = bloque(f, 670, 170, 270, 80, "ROM DE SALIDA", NARANJA, rom_s, tam=12)
+    cs = bloque(f, 670, 20, 270, 86, "CONDICIONES (Mealy)", AMARILLO, cond_s, tam=12)
+    sal = bloque(f, 700, 310, 210, 22 + 17 * len(salidas), "SALIDAS", GRIS, salidas, tam=12)
+    f.flecha([(160, 106), (160, 170)], ce, re_, grueso=2)
+    f.texto(172, 128, "/%d bits" % n_e, 11, 18)
+    f.flecha([(805, 106), (805, 170)], cs, rs, grueso=2)
+    f.texto(817, 128, "/%d bits" % n_s, 11, 18)
+    q = "(%d:0)" % (n_estado - 1)
+    f.flecha([(290, 210), (390, 210)], re_, reg, grueso=2)
+    f.texto(340, 186, "D" + q, 11, 18, alinear="center")
+    f.flecha([(570, 210), (670, 210)], reg, rs, grueso=2)
+    f.texto(620, 186, "Q" + q, 11, 18, alinear="center")
+    f.flecha([(480, 250), (480, 300), (160, 300), (160, 250)], reg, re_, grueso=2)
+    f.texto(320, 304, "Q (realimentación)", 11, 18, alinear="center")
+    f.flecha([(805, 250), (805, 310)], rs, sal, grueso=2)
+    return f
+
+
+def fig_uc_kmedoides():
+    return fig_uc("uc_kmedoides",
+                  ["inicio, a_es_m, b_es_k, cambio,", "vacio, poda, c_es_d, b_es_n,", "a_es_n, jmas_es_k, movio"], 11,
+                  ["2¹⁶ × 5 = 65 536 × 5"], 5,
+                  ["2²¹ × (XX + 4)", "= 2 097 152 × (XX + 4)"],
+                  ["inicio y las 15 señales de estado", "(las 11 de la izquierda y c_es_1,", "l2, menor, g_es_j, g_q ≠ win_now)"],
+                  16, ["PC (XX bits)", "hab_ram, leer_rom,", "we_ram, final (4 bits)"])
+
+
+def fig_uc_visualizador():
+    return fig_uc("uc_visualizador",
+                  ["fin, N = 6, COL = 15"], 3,
+                  ["2⁵ × 2 = 32 × 2"], 2,
+                  ["2⁷ × XX = 128 × XX"],
+                  ["fin, N = 6, COL = 15,", "CONT < 32, LÍNEA"],
+                  5, ["PC (XX bits)", "LCD_DB, LCD_RS, E"])
+
+
 SALIDAS = [
+    ("caja_negra_top", fig_caja_negra_top),
+    ("rom_formato", fig_rom_formato),
     ("caja_negra", fig_caja_negra),
+    ("uc_cd", fig_uc_cd),
+    ("uc_kmedoides", fig_uc_kmedoides),
+    ("uc_visualizador", fig_uc_visualizador),
     ("sistema", fig_sistema),
     ("caja_gris", fig_caja_gris),
     ("pseudoalgoritmo", lambda: drawio.pseudoalgoritmo("pseudoalgoritmo", PSEUDO)),

@@ -1,17 +1,26 @@
-"""Genera el informe corto del proyecto en Word: docs/informe_final.docx
+"""Genera el informe del proyecto en Word: docs/informe_final.docx
 
-Usa las figuras PNG de docs/figuras/ (exportadas de los .drawio). Los espacios
-para imágenes que salen de ISE, ISim o de fotos de la tarjeta quedan como
-recuadros grises con la descripción de lo que va ahí.
+Sigue el formato y la estructura del informe del Taller 5: hoja carta
+horizontal, fuente del tema (Aptos), título en 20 pt, secciones en negrita de
+16 pt (Descripción, Análisis del problema y planteamiento, Resultados en ISE,
+Conclusiones) y subsecciones numeradas. Las figuras van sin pie, como en el
+Taller 5.
+
+docs/plantilla_informe.docx es el Word del Taller 5 sin su contenido: deja los
+estilos, la página, la numeración de las listas y el estilo de tabla.
+
+Usa las figuras PNG de docs/figuras/ (exportadas de los .drawio). Donde va una
+captura de ISE o ISim, o una foto de la tarjeta, queda un recuadro gris con la
+descripción de lo que se debe pegar.
 
 Requiere:  pip install python-docx pillow
 Uso:       python3 docs/generar_informe.py
 """
 import io
 import os
+import re
 
 from docx import Document
-from docx.enum.section import WD_ORIENT, WD_SECTION
 from docx.enum.table import WD_CELL_VERTICAL_ALIGNMENT, WD_ROW_HEIGHT_RULE, WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import OxmlElement
@@ -21,79 +30,46 @@ from PIL import Image
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 FIG = os.path.join(AQUI, "figuras")
+PLANTILLA = os.path.join(AQUI, "plantilla_informe.docx")
 SALIDA = os.path.join(AQUI, "informe_final.docx")
-FUENTE = "Times New Roman"
 GRIS = RGBColor(0x59, 0x59, 0x59)
 
-doc = Document()
-n_fig = [0]
-n_tab = [0]
+ANCHO_UTIL = 27.94 - 2 * 2.5      # cm, carta horizontal con las márgenes del Taller 5
+ALTO_FIG = 14.6                   # cm, alto máximo de una figura (alto útil: 15,59 cm)
+
+# Listas numeradas y con viñetas de la plantilla (las mismas del Taller 5)
+N_ESTUDIANTES = 1     # viñeta
+N_PLANTEAMIENTO = 3   # 1. ... 7. de "Análisis del problema y planteamiento"
+N_GUION = 16          # guion, análisis del algoritmo
+N_RECTANGULOS = 19    # 1. ... rectángulos del pseudoalgoritmo
+N_ESTADOS = 21        # viñeta, relación estados / bloques
+N_UC_ENTRADAS = 23    # viñeta
+N_UC_SALIDAS = 22     # viñeta
+N_VISUALIZADOR = 24   # viñeta, rectángulos del visualizador
+N_BLOQUES = 25        # viñeta, bloques del sistema
+N_RESULTADOS = 27     # 1. ... de "Resultados en ISE"
+N_FSM = 28            # viñeta, entradas de la FSM
+N_CONCLUSIONES = 30   # 1. ... conclusiones
+
+doc = Document(PLANTILLA)
+for p in doc.element.body.findall(qn("w:p")):
+    doc.element.body.remove(p)
 
 
-# ----------------------------------------------------------------------------- formato
-def fuente_estilo(nombre, tam, negrita=False):
-    st = doc.styles[nombre]
-    st.font.name = FUENTE
-    st.font.size = Pt(tam)
-    st.font.bold = negrita
-    st.font.italic = False
-    st.font.color.rgb = RGBColor(0, 0, 0)
-    rpr = st.element.get_or_add_rPr()
-    col = rpr.find(qn("w:color"))
-    if col is not None:
-        for a in ("w:themeColor", "w:themeShade", "w:themeTint"):
-            col.attrib.pop(qn(a), None)
-    rf = rpr.find(qn("w:rFonts"))
-    if rf is None:
-        rf = OxmlElement("w:rFonts")
-        rpr.append(rf)
-    for a in ("w:asciiTheme", "w:hAnsiTheme", "w:eastAsiaTheme", "w:cstheme"):
-        rf.attrib.pop(qn(a), None)
-    for a in ("w:ascii", "w:hAnsi", "w:eastAsia", "w:cs"):
-        rf.set(qn(a), FUENTE)
-    return st
-
-
-def preparar():
-    s = doc.sections[0]
-    s.page_width, s.page_height = Cm(21.59), Cm(27.94)          # carta
-    s.left_margin = s.right_margin = s.top_margin = s.bottom_margin = Cm(2)
-    normal = fuente_estilo("Normal", 11)
-    normal.paragraph_format.space_after = Pt(4)
-    normal.paragraph_format.line_spacing = 1.0
-    for nombre, tam in (("Heading 1", 12), ("Heading 2", 11)):
-        st = fuente_estilo(nombre, tam, negrita=True)
-        st.paragraph_format.space_before = Pt(10)
-        st.paragraph_format.space_after = Pt(4)
-        st.paragraph_format.keep_with_next = True
-        fuente_estilo(nombre + " Char", tam, negrita=True)
-
-
-def ancho_util():
-    s = doc.sections[-1]
-    return (s.page_width - s.left_margin - s.right_margin) / 360000.0   # en cm
-
-
-def parrafo(texto="", negrita=False, cursiva=False, tam=None, alinear=WD_ALIGN_PARAGRAPH.JUSTIFY,
-            color=None, despues=None):
-    p = doc.add_paragraph()
-    p.alignment = alinear
-    if despues is not None:
-        p.paragraph_format.space_after = Pt(despues)
-    if texto:
-        agregar(p, texto, negrita, cursiva, tam, color)
-    return p
-
-
-def agregar(p, texto, negrita=False, cursiva=False, tam=None, color=None):
-    """Agrega texto a un párrafo; **así** va en negrita."""
-    partes = texto.split("**")
-    for k, t in enumerate(partes):
-        if not t:
+# ----------------------------------------------------------------------------- texto
+def agregar(p, texto, negrita=False, tam=None, color=None):
+    """**así** va en negrita y ~así~ en cursiva."""
+    for parte in re.split(r"(\*\*.+?\*\*|~.+?~)", texto):
+        if not parte:
             continue
-        r = p.add_run(t)
-        r.bold = negrita or (k % 2 == 1)
-        r.italic = cursiva
+        b, i = negrita, False
+        if parte.startswith("**"):
+            parte, b = parte[2:-2], True
+        elif parte.startswith("~"):
+            parte, i = parte[1:-1], True
+        r = p.add_run(parte)
+        r.bold = b or None
+        r.italic = i or None
         if tam:
             r.font.size = Pt(tam)
         if color:
@@ -101,36 +77,78 @@ def agregar(p, texto, negrita=False, cursiva=False, tam=None, color=None):
     return p
 
 
-def titulo(texto, nivel=1):
-    return doc.add_heading(texto, level=nivel)
-
-
-def vinetas(items):
-    for t in items:
-        p = doc.add_paragraph(style="List Bullet")
+def parrafo(texto="", centrar=False, justificar=False, negrita=False, tam=None, seguir=False):
+    p = doc.add_paragraph()
+    if centrar:
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    elif justificar:
         p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
-        p.paragraph_format.space_after = Pt(2)
-        agregar(p, t)
+    if seguir:
+        p.paragraph_format.keep_with_next = True
+    if texto:
+        agregar(p, texto, negrita, tam)
+    return p
 
 
-def pie_figura(texto):
-    n_fig[0] += 1
-    p = parrafo(alinear=WD_ALIGN_PARAGRAPH.CENTER, despues=8)
-    agregar(p, "Figura {}. ".format(n_fig[0]), negrita=True, tam=9.5)
-    agregar(p, texto, tam=9.5)
-    return n_fig[0]
+def numerar(p, num):
+    numpr = p._p.get_or_add_pPr().get_or_add_numPr()
+    numpr.get_or_add_ilvl().val = 0
+    numpr.get_or_add_numId().val = num
 
 
-def pie_tabla(texto):
-    n_tab[0] += 1
-    p = parrafo(alinear=WD_ALIGN_PARAGRAPH.CENTER, despues=2)
+def lista(items, num, negrita=False, justificar=False):
+    for t in items:
+        p = doc.add_paragraph(style="List Paragraph")
+        numerar(p, num)
+        if justificar:
+            p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+        agregar(p, t, negrita)
+
+
+def seccion(texto, nueva_pagina=False):
+    """Título de sección del Taller 5: párrafo normal, negrita de 16 pt."""
+    if not nueva_pagina:
+        parrafo()
+    p = parrafo(texto, negrita=True, tam=16, seguir=True)
+    p.paragraph_format.page_break_before = nueva_pagina or None
+    return p
+
+
+def subseccion(texto, num, nueva_pagina=False, antes=False):
+    """Subsección numerada del Taller 5: párrafo de lista, negrita. antes: deja una línea en blanco."""
+    if antes:
+        parrafo()
+    p = doc.add_paragraph(style="List Paragraph")
+    numerar(p, num)
     p.paragraph_format.keep_with_next = True
-    agregar(p, "Tabla {}. ".format(n_tab[0]), negrita=True, tam=9.5)
-    agregar(p, texto, tam=9.5)
-    return n_tab[0]
+    p.paragraph_format.page_break_before = nueva_pagina or None
+    agregar(p, texto, negrita=True)
+    return p
 
 
-def bordes_celda(celda, color="808080", estilo="single", grosor=8):
+# ----------------------------------------------------------------------------- figuras y tablas
+def figura(origen, ancho=None, alto=ALTO_FIG):
+    """Figura centrada sin pie. origen = nombre de archivo en figuras/ o imagen PIL."""
+    if isinstance(origen, Image.Image):
+        im = origen
+        buf = io.BytesIO()
+        im.save(buf, "PNG")
+        buf.seek(0)
+        fuente = buf
+    else:
+        fuente = os.path.join(FIG, origen)
+        im = Image.open(fuente)
+    w, h = im.size
+    ancho = min(ancho or ANCHO_UTIL, ANCHO_UTIL)
+    if ancho * h / w > alto:
+        ancho = alto * w / h
+    p = parrafo(centrar=True)
+    p.paragraph_format.line_spacing = 1.0
+    p.add_run().add_picture(fuente, width=Cm(ancho))
+    return p
+
+
+def _bordes(celda, estilo="dashed", color="808080", grosor=8):
     tcpr = celda._tc.get_or_add_tcPr()
     b = OxmlElement("w:tcBorders")
     for lado in ("top", "left", "bottom", "right"):
@@ -142,86 +160,55 @@ def bordes_celda(celda, color="808080", estilo="single", grosor=8):
     tcpr.append(b)
 
 
-def sombra_celda(celda, color):
-    tcpr = celda._tc.get_or_add_tcPr()
+def _sombra(celda, color):
     shd = OxmlElement("w:shd")
     shd.set(qn("w:val"), "clear")
     shd.set(qn("w:color"), "auto")
     shd.set(qn("w:fill"), color)
-    tcpr.append(shd)
+    celda._tc.get_or_add_tcPr().append(shd)
 
 
-def sin_bordes(tabla):
-    tblpr = tabla._tbl.tblPr
-    b = OxmlElement("w:tblBorders")
-    for lado in ("top", "left", "bottom", "right", "insideH", "insideV"):
-        e = OxmlElement("w:" + lado)
-        e.set(qn("w:val"), "nil")
-        b.append(e)
-    tblpr.append(b)
-
-
-def figura(archivo, texto, ancho_cm=None):
-    ancho_cm = ancho_cm or ancho_util()
-    p = parrafo(alinear=WD_ALIGN_PARAGRAPH.CENTER, despues=2)
-    p.paragraph_format.keep_with_next = True
-    p.add_run().add_picture(os.path.join(FIG, archivo), width=Cm(ancho_cm))
-    return pie_figura(texto)
-
-
-def _texto_espacio(celda, descripcion):
+def _recuadro(celda, descripcion):
+    _bordes(celda)
+    _sombra(celda, "F2F2F2")
     celda.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
     p = celda.paragraphs[0]
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    agregar(p, "[Espacio para imagen]", negrita=True, tam=10, color=GRIS)
+    agregar(p, "[Espacio para imagen]", negrita=True, tam=11, color=GRIS)
     p2 = celda.add_paragraph()
     p2.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    agregar(p2, descripcion, cursiva=True, tam=9.5, color=GRIS)
+    agregar(p2, "~" + descripcion + "~", tam=10, color=GRIS)
 
 
-def espacio_imagen(descripcion, pie, alto_cm=6.0, ancho_cm=12.0):
-    """Recuadro gris donde el autor pega una captura o una foto."""
+def espacio(descripcion, alto=7.0, ancho=16.0):
+    """Recuadro gris donde se pega una captura o una foto."""
     t = doc.add_table(rows=1, cols=1)
     t.alignment = WD_TABLE_ALIGNMENT.CENTER
     t.autofit = False
-    fila = t.rows[0]
-    fila.height = Cm(alto_cm)
-    fila.height_rule = WD_ROW_HEIGHT_RULE.EXACTLY
-    c = t.cell(0, 0)
-    c.width = Cm(ancho_cm)
-    bordes_celda(c, estilo="dashed")
-    sombra_celda(c, "F2F2F2")
-    _texto_espacio(c, descripcion)
-    return pie_figura(pie)
+    t.rows[0].height = Cm(alto)
+    t.rows[0].height_rule = WD_ROW_HEIGHT_RULE.EXACTLY
+    t.columns[0].width = Cm(ancho)
+    t.cell(0, 0).width = Cm(ancho)
+    _recuadro(t.cell(0, 0), descripcion)
+    parrafo()
 
 
-def espacios_pareja(items, alto_cm=5.5):
-    """Dos recuadros lado a lado, cada uno con su pie de figura."""
-    w = (ancho_util() - 0.6) / 2
-    t = doc.add_table(rows=2, cols=2)
+def espacios_pareja(desc1, desc2, alto=6.5, ancho=10.0):
+    t = doc.add_table(rows=1, cols=3)
     t.alignment = WD_TABLE_ALIGNMENT.CENTER
     t.autofit = False
-    sin_bordes(t)
-    t.rows[0].height = Cm(alto_cm)
+    t.rows[0].height = Cm(alto)
     t.rows[0].height_rule = WD_ROW_HEIGHT_RULE.EXACTLY
-    for k, (desc, pie) in enumerate(items):
-        c = t.cell(0, k)
-        c.width = Cm(w)
-        bordes_celda(c, estilo="dashed")
-        sombra_celda(c, "F2F2F2")
-        _texto_espacio(c, desc)
-        n_fig[0] += 1
-        cp = t.cell(1, k)
-        cp.width = Cm(w)
-        p = cp.paragraphs[0]
-        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        agregar(p, "Figura {}. ".format(n_fig[0]), negrita=True, tam=9.5)
-        agregar(p, pie, tam=9.5)
-    parrafo(despues=2)
+    for k, w in enumerate((ancho, 0.8, ancho)):
+        t.columns[k].width = Cm(w)
+        t.cell(0, k).width = Cm(w)
+    _recuadro(t.cell(0, 0), desc1)
+    _recuadro(t.cell(0, 2), desc2)
+    parrafo()
 
 
-def tabla(encabezado, filas, anchos, tam=9.5, izq=(0,)):
-    """izq: columnas alineadas a la izquierda; las demás van centradas."""
+def tabla(encabezado, filas, anchos, tam=11):
+    """Tabla del Taller 5: estilo Table Grid, centrada, encabezado en negrita."""
     t = doc.add_table(rows=1 + len(filas), cols=len(encabezado))
     t.style = "Table Grid"
     t.alignment = WD_TABLE_ALIGNMENT.CENTER
@@ -232,25 +219,20 @@ def tabla(encabezado, filas, anchos, tam=9.5, izq=(0,)):
         for j, valor in enumerate(fila):
             c = t.cell(i, j)
             c.width = Cm(anchos[j])
-            c.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
             p = c.paragraphs[0]
-            p.paragraph_format.space_after = Pt(0)
-            p.alignment = WD_ALIGN_PARAGRAPH.LEFT if (i > 0 and j in izq) else WD_ALIGN_PARAGRAPH.CENTER
+            p.paragraph_format.keep_with_next = True
             agregar(p, str(valor), negrita=(i == 0), tam=tam)
-            if i == 0:
-                sombra_celda(c, "DAE8FC")
-    parrafo(despues=4)
+    parrafo()
     return t
 
 
-# ----------------------------------------------------------------------------- figuras partidas
+# ----------------------------------------------------------------------------- carta ASM por columnas
 def cortar_carta(archivo, partes):
     """Parte una carta ASM alta en franjas, cortando solo entre cajas."""
     im = Image.open(os.path.join(FIG, archivo)).convert("RGB")
     w, h = im.size
     rgb = im.load()
-    # centro de la columna de la carta: donde más se repite el relleno de las cajas de estado
-    relleno = (0xda, 0xe8, 0xfc)
+    relleno = (0xda, 0xe8, 0xfc)              # cajas de estado, centradas en la columna
     cuenta = [sum(1 for y in range(0, h, 2) if rgb[x, y] == relleno) for x in range(w)]
     tope = max(cuenta)
     llenas = [x for x in range(w) if cuenta[x] >= 0.99 * tope]
@@ -272,251 +254,493 @@ def cortar_carta(archivo, partes):
                 cortes.append(meta + d)
                 break
     cortes.append(h)
-    salida = []
-    for a, b in zip(cortes, cortes[1:]):
-        buf = io.BytesIO()
-        im.crop((0, a, w, b)).save(buf, "PNG")
-        buf.seek(0)
-        salida.append((buf, b - a, w))
-    return salida
+    return [im.crop((0, a, w, b)) for a, b in zip(cortes, cortes[1:])]
 
 
-def carta_en_columnas(archivo, partes, pie, por_pagina=2):
+def carta_por_columnas(archivo, partes, por_pagina, separacion=80):
+    """Pone las franjas lado a lado, por_pagina franjas en cada hoja, todas a la misma escala."""
     franjas = cortar_carta(archivo, partes)
-    w_col = (ancho_util() - 0.8) / por_pagina
-    alto_max = max(hh for _, hh, _ in franjas)
-    ancho_px = franjas[0][2]
-    # que la franja más alta quepa en la página con su pie
-    w_col = min(w_col, 21.5 * ancho_px / alto_max)
-    paginas = [franjas[i:i + por_pagina] for i in range(0, len(franjas), por_pagina)]
-    numero = n_fig[0] + 1
-    for k, grupo in enumerate(paginas):
-        t = doc.add_table(rows=1, cols=por_pagina)
-        t.alignment = WD_TABLE_ALIGNMENT.CENTER
-        t.autofit = False
-        sin_bordes(t)
-        for j in range(por_pagina):
-            c = t.cell(0, j)
-            c.width = Cm(w_col + 0.4)
-            c.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.TOP
-            if j < len(grupo):
-                p = c.paragraphs[0]
-                p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-                p.add_run().add_picture(grupo[j][0], width=Cm(w_col))
-        p = parrafo(alinear=WD_ALIGN_PARAGRAPH.CENTER, despues=6)
-        if k == 0:
-            n_fig[0] += 1
-            agregar(p, "Figura {}. ".format(numero), negrita=True, tam=9.5)
-            agregar(p, pie + (" (parte 1 de {}; se lee de arriba abajo, primero la columna izquierda)."
-                              .format(len(paginas)) if len(paginas) > 1 else "."), tam=9.5)
-        else:
-            agregar(p, "Figura {} (continuación, parte {} de {}).".format(numero, k + 1, len(paginas)),
-                    negrita=True, tam=9.5)
-        if k < len(paginas) - 1:
-            doc.add_page_break()
-    return numero
-
-
-def seccion(horizontal):
-    s = doc.add_section(WD_SECTION.NEW_PAGE)
-    ancho, alto = Cm(21.59), Cm(27.94)
-    s.orientation = WD_ORIENT.LANDSCAPE if horizontal else WD_ORIENT.PORTRAIT
-    s.page_width, s.page_height = (alto, ancho) if horizontal else (ancho, alto)
-    s.left_margin = s.right_margin = s.top_margin = s.bottom_margin = Cm(2)
-    return s
-
-
-def figura_horizontal(archivo, pie):
-    """Figura ancha en una página horizontal propia."""
-    seccion(True)
-    im = Image.open(os.path.join(FIG, archivo))
-    w, h = im.size
-    ancho_cm = min(ancho_util(), 16.0 * w / h)
-    figura(archivo, pie, ancho_cm)
-    seccion(False)
+    grupos = [franjas[i:i + por_pagina] for i in range(0, len(franjas), por_pagina)]
+    hojas = []
+    for g in grupos:
+        w = sum(f.size[0] for f in g) + separacion * (len(g) - 1)
+        h = max(f.size[1] for f in g)
+        hoja = Image.new("RGB", (w, h), "white")
+        x = 0
+        for f in g:
+            hoja.paste(f, (x, 0))
+            x += f.size[0] + separacion
+        hojas.append(hoja)
+    ancho_max = max(hj.size[0] for hj in hojas)
+    alto_max = max(hj.size[1] for hj in hojas)
+    escala = min(ANCHO_UTIL / ancho_max, ALTO_FIG / alto_max)     # cm por píxel
+    for k, hj in enumerate(hojas):
+        p = figura(hj, ancho=hj.size[0] * escala, alto=hj.size[1] * escala + 0.01)
+        if k > 0:
+            p.paragraph_format.page_break_before = True
 
 
 # ----------------------------------------------------------------------------- contenido
 def portada():
-    parrafo("PROCESADOR K-MEDOIDES CON CARTA ASM EN VHDL Y VISUALIZACIÓN EN LCD", negrita=True, tam=15,
-            alinear=WD_ALIGN_PARAGRAPH.CENTER, despues=6)
-    parrafo("Proyecto final", tam=11, alinear=WD_ALIGN_PARAGRAPH.CENTER, despues=2)
-    parrafo("[Nombre del estudiante] – [código]      [Nombre del estudiante] – [código]", tam=11,
-            alinear=WD_ALIGN_PARAGRAPH.CENTER, despues=2)
-    parrafo("Laboratorio de Análisis y Diseño de Microprocesadores – Prof. Andrés Gaona", tam=10.5,
-            cursiva=True, alinear=WD_ALIGN_PARAGRAPH.CENTER, despues=2)
-    parrafo("Universidad Distrital Francisco José de Caldas – 9 de diciembre de 2026", tam=10.5,
-            cursiva=True, alinear=WD_ALIGN_PARAGRAPH.CENTER, despues=10)
-
     p = parrafo()
-    agregar(p, "Resumen — ", negrita=True)
-    agregar(p, "Se diseñó un procesador que agrupa m puntos de D dimensiones en k grupos con el algoritmo "
-               "K-medoides y la distancia Manhattan. El procesador se describió en VHDL como una carta ASM de "
-               "17 estados, con 5 memorias RAM bipuerto y 5 sumadores/restadores, usando solo std_logic y "
-               "std_logic_vector en complemento a 2. Lee los datos de una ROM, escribe los centros en una RAM "
-               "de salida y cuenta los ciclos de reloj del proceso. Un visualizador de 4 estados muestra en la "
-               "LCD de la tarjeta Spartan-3A/3AN los centros y el número de ciclos. El sistema ocupa 446 slices "
-               "(7 %) del XC3S700AN, funciona a 50 MHz y resuelve la ROM de prueba (64 puntos, D = 8, k = 4) "
-               "en 13 473 ciclos (0,27 ms).")
-    p = parrafo(despues=8)
-    agregar(p, "Palabras clave — ", negrita=True)
-    agregar(p, "K-medoides, carta ASM, VHDL, FPGA, Spartan-3A, LCD.", cursiva=True)
+    agregar(p, "Proyecto final – ", negrita=True, tam=20)
+    agregar(p, "~Implementación del algoritmo K-medoides con diagramas ASM~", negrita=True, tam=20)
+    parrafo("Estudiantes:", negrita=True)
+    lista(["Juan Felipe Delgado Arciniegas – 20241005088 – jfdelgadoa@udistrital.edu.co",
+           "Juan Camilo Cupasachoa Gómez – 20241005087 – jccupasachoag@udistrital.edu.co",
+           "Sergio Gómez Vera – 20241005063 – segomezv@udistrital.edu.co"], N_ESTUDIANTES, negrita=True)
+
+    seccion("Descripción")
+    parrafo("El proyecto pide diseñar un microprocesador dedicado que agrupe ~m~ datos de 2 a 10 dimensiones "
+            "(~D~) en ~k~ grupos, de 2 a 15 y con ~k~ < ~m~ ≤ 1024, con el algoritmo K-medoides, y que muestre "
+            "los centros en la LCD de la tarjeta Spartan-3A/3AN Starter Kit. Los primeros ~k~ datos son los "
+            "centros iniciales y cada dato se asigna al centro más cercano con la distancia Manhattan:")
+    parrafo("d(x(i), c(j)) = Σ | x(i,r) − c(j,r) | ,   con r = 1 … D", centrar=True)
+    parrafo("Luego el centro de cada grupo pasa a ser su medoide, el miembro con la menor suma de distancias a "
+            "los demás miembros del grupo:")
+    parrafo("c(j) = arg min Σ d(x(i), x(p)) ,   con x(i) y x(p) en el grupo j", centrar=True)
+    parrafo("Estos dos pasos se repiten mientras algún dato cambie de grupo.")
 
 
-def introduccion():
-    titulo("I. INTRODUCCIÓN")
-    parrafo("El agrupamiento K-medoides divide un conjunto de puntos en k grupos y elige como centro de cada "
-            "grupo a uno de sus propios puntos, el medoide [1]. A diferencia de K-means, el centro siempre es un "
-            "dato real, y con la distancia Manhattan todos los cálculos son sumas y restas de enteros, lo que lo "
-            "hace adecuado para hardware.")
-    parrafo("En este proyecto el algoritmo se implementa como un procesador dedicado, descrito en alto nivel con "
-            "una carta ASM, siguiendo el estilo de los ejemplos de clase. Cada estado de la carta dura un ciclo "
-            "de reloj, así que el número de ciclos del proceso (T) se puede contar y comparar entre diseños.")
+def planteamiento():
+    seccion("Análisis del problema y planteamiento", nueva_pagina=True)
+    parrafo("Inicialmente, reconocemos las restricciones del proyecto: como máximo 10 memorias RAM bipuerto y "
+            "cinco sumadores/restadores; modelado ASM en alto nivel; solo tipos std_logic y std_logic_vector, "
+            "en complemento a 2, sin variables, constantes, genéricos ni los tipos unsigned y signed; y las "
+            "memorias con el modelo de RAM del curso. La tarjeta tiene la FPGA XC3S700AN-FGG484, velocidad −5, "
+            "y un reloj de 50 MHz.")
+    parrafo("Teniendo en cuenta lo anterior, primero definimos la caja negra del circuito a implementar en la FPGA",
+            seguir=True)
+    figura("caja_negra_top.png", ancho=19.0)
+    parrafo("Las entradas son el reloj de 50 MHz (CLK_50MHZ), el reinicio (BTN_SOUTH), el botón de inicio "
+            "(BTN_NORTH), el botón BTN_EAST, que pasa a la coordenada siguiente en la LCD, y los cuatro switches "
+            "SW3..SW0, que eligen el centro que se muestra. Los datos no entran por switches porque están "
+            "guardados en la ROM, como pide el enunciado. La palabra 0h de la ROM tiene 18 bits: ~k~ en los bits "
+            "17 a 14, ~D~ en los bits 13 a 10 y ~m~ en los bits 9 a 0 (~m~ = 1024 se escribe 0); desde la 1h "
+            "están las coordenadas, dato a dato, tal como se muestra en el ejemplo", seguir=True)
+    figura("rom_formato.png", ancho=16.5)
+    parrafo("La guía da 4 bits para el número de centros y 7 bits para el número de datos, que no alcanzan para "
+            "~m~ = 1024 ni dicen dónde va ~D~; por eso se tomó esta cabecera. Si el formato es otro, solo cambia "
+            "el estado S2 del ASM.")
+    parrafo("Las salidas son la LCD (LCD_E, LCD_RS, LCD_RW y el bus LCD_DB de 8 bits), que muestra en la línea 1 "
+            "el centro y la coordenada elegidos, por ejemplo C00 x01 = -399, y en la línea 2 el número de ciclos, "
+            "por ejemplo T=000013473; y los LED: LED0 (final), LED1 (hab_ram, el conteo está activo), LED2 "
+            "(leer_rom) y LED7..LED4 (~k~ leído de la ROM).", seguir=True)
+    tabla(["Puerto", "Dir.", "Bits", "Pines", "Elemento de la tarjeta"], [
+        ["CLK_50MHZ", "E", "1", "E12", "Reloj de 50 MHz"],
+        ["BTN_SOUTH", "E", "1", "T15", "Reinicio (rst)"],
+        ["BTN_NORTH", "E", "1", "T14", "Inicio"],
+        ["BTN_EAST", "E", "1", "T16", "Coordenada siguiente"],
+        ["SW[3:0]", "E", "4", "T9, U8, U10, V8", "SW3 … SW0 (centro que se muestra)"],
+        ["LED[7:0]", "S", "8", "W21, Y22, V20, V19, U19, U20, T19, R20", "LED7 … LED0"],
+        ["LCD_E", "S", "1", "AB4", "Pulso de habilitación de la LCD"],
+        ["LCD_RS", "S", "1", "Y14", "Orden (0) o carácter (1)"],
+        ["LCD_RW", "S", "1", "W13", "Escritura (siempre 0)"],
+        ["LCD_DB[7:0]", "S", "8", "Y15, AB16, Y16, AA12, AB12, AB17, AB18, Y13", "Bus de datos DB7 … DB0"],
+    ], [3.0, 1.3, 1.3, 8.4, 6.6])
+    parrafo("Dentro de esa caja está el microprocesador dedicado de K-medoides, cuya caja negra es la siguiente:",
+            seguir=True)
+    figura("caja_negra.png", ancho=12.5)
+    parrafo("Sus entradas son clk, rst, inicio (un pulso de un ciclo que entrega el antirrebote) e y(17:0), la "
+            "palabra que entrega la ROM. Sus salidas son la dirección de la ROM x(13:0) y leer_rom; la dirección "
+            "de la RAM de salida dir_ram(7:0) = {~j~, ~r~}, su habilitador general hab_ram y su escritura we_ram; "
+            "el bus de datos datos_ram(9:0), de entrada y salida; final; t_ciclos(26:0), los ciclos contados; y "
+            "num_k y num_d, los valores de ~k~ y ~D~ leídos de la cabecera, que usa el visualizador.")
 
-    titulo("II. OBJETIVOS")
-    p = parrafo()
-    agregar(p, "General: ", negrita=True)
-    agregar(p, "diseñar e implementar en la FPGA de la tarjeta Spartan-3A/3AN un procesador K-medoides "
-               "modelado con carta ASM.")
-    parrafo("Específicos:", negrita=True, despues=2)
-    vinetas([
-        "Plantear el pseudoalgoritmo y la carta ASM del procesador y del visualizador.",
-        "Describir el diseño en VHDL con máximo 10 RAM bipuerto y 5 sumadores/restadores, solo con "
-        "std_logic y std_logic_vector.",
-        "Verificar el diseño por simulación con varios juegos de datos.",
-        "Mostrar en la LCD los centros encontrados y el número de ciclos.",
-    ])
 
-
-def marco():
-    titulo("III. MARCO TEÓRICO")
-    titulo("A. K-medoides", 2)
-    parrafo("El algoritmo parte de k centros iniciales y repite dos pasos hasta que nada cambie: (1) asignar "
-            "cada punto al centro más cercano y (2) elegir en cada grupo el medoide, que es el miembro con menor "
-            "suma de distancias a los demás miembros. La distancia entre dos puntos a y b es la Manhattan:")
-    parrafo("d(a, b) = Σ |aᵣ − bᵣ|,   r = 1 … D", cursiva=True, alinear=WD_ALIGN_PARAGRAPH.CENTER)
-    titulo("B. Carta ASM", 2)
-    parrafo("Una carta ASM (Algorithmic State Machine) describe un sistema digital con tres tipos de caja: la "
-            "caja de estado (rectángulo, un ciclo de reloj, con sus transferencias de registros), la caja de "
-            "decisión (rombo) y la caja de salida condicional (óvalo), que solo actúa si se toma ese camino. "
-            "En VHDL cada estado es una opción de un case dentro de un proceso con reloj.")
-    titulo("C. Memorias en la Spartan-3A", 2)
-    parrafo("La FPGA tiene bloques RAMB16 de 18 Kbit con dos puertos y lectura síncrona: el dato sale en el "
-            "ciclo siguiente a la dirección [3], [4]. Las memorias pequeñas pueden armarse con LUT (RAM "
-            "distribuida), que se leen en el mismo ciclo.")
-    titulo("D. LCD de la tarjeta", 2)
-    parrafo("La tarjeta tiene una pantalla de 2 líneas por 16 caracteres con controlador compatible con el "
-            "HD44780, manejada con un bus de 8 bits (LCD_DB) y las señales E, RS y RW [2], [5]. Antes de "
-            "escribir se configura con las órdenes 38h, 06h, 0Ch y 01h.")
-
-
-def diseno():
-    titulo("IV. DISEÑO")
-    titulo("A. Especificaciones", 2)
-    pie_tabla("Requisitos de la guía y cómo se cumplen.")
-    tabla(["Requisito", "Diseño"], [
-        ["Máximo 10 memorias RAM bipuerto", "5: X, G, L, banco C y RAM de salida"],
-        ["Máximo 5 sumadores/restadores", "5: U1 … U5 (confirmado en el reporte de XST)"],
-        ["Solo std_logic / std_logic_vector, complemento a 2",
-         "Sin variables, constantes, genéricos, unsigned ni signed"],
-        ["Datos en una ROM con puertos x (dirección) e y (dato)",
-         "Palabra 0: k (17:14), D (13:10), m (9:0); luego las coordenadas"],
-        ["RAM de salida con habilitador, un bus de datos E/S y uno de direcciones",
-         "hab_ram, we_ram, dir_ram = 16·j + r, datos_ram (inout)"],
-        ["Contar los ciclos del proceso", "T cuenta los ciclos con hab_ram = 1"],
-    ], [7.5, 9.0], izq=(0, 1))
-
-    titulo("B. Caja negra", 2)
-    parrafo("La Fig. 1 muestra las entradas y salidas del procesador. Al recibir el pulso de inicio, el "
-            "procesador lee la ROM (leer_rom = 1), calcula los centros y los escribe en la RAM de salida. "
-            "hab_ram queda en 1 desde la primera lectura hasta la última escritura, y t_ciclos cuenta esos ciclos.")
-    figura("caja_negra.png", "Caja negra del procesador K-medoides.", 12.5)
-
-    titulo("C. Diagrama de bloques del sistema", 2)
-    parrafo("El sistema en la tarjeta (Fig. 2) une el procesador con la ROM de datos, la RAM de salida, el "
-            "visualizador de la LCD y un antirrebote para los botones. Mientras el procesador trabaja "
-            "(hab_ram = 1) él pone la dirección de la RAM; al terminar, la pone el visualizador.")
-    figura("sistema.png", "Diagrama de bloques del sistema (top_kmedoides).", 16.5)
-
-    titulo("D. Caja gris", 2)
-    parrafo("La Fig. 3 muestra el camino de datos. Las cinco operaciones aritméticas se escriben una sola vez "
-            "(Tabla 2) y los estados toman su resultado. U3 cuenta varios índices a la vez: cuando un campo "
-            "llega a su límite, la máscara lo llena de unos, el +1 lo vuelve 0 y el acarreo pasa al campo siguiente.")
-    figura("caja_gris.png", "Caja gris: unidad de control y camino de datos del procesador.", 14.5)
-    pie_tabla("Sumadores y restadores del procesador.")
+def analisis_algoritmo():
+    subseccion("Análisis del algoritmo", N_PLANTEAMIENTO)
+    parrafo("Teniendo en cuenta la función del algoritmo K-medoides, podemos plantear lo siguiente:")
+    lista([
+        "**Distancia con un solo restador y un solo sumador.** Cada ciclo entra una coordenada: el restador "
+        "calcula X[i,r] − X[c,r] en 11 bits y el sumador acumula su valor absoluto. El valor absoluto no necesita "
+        "otro sumador: |d| = (d xor s) + s, donde s es el bit de signo y entra como acarreo de entrada del "
+        "acumulador.",
+        "**Empates.** En la asignación los centros se recorren en orden y solo una distancia estrictamente menor "
+        "cambia el ganador, así el empate queda en el grupo de menor índice. En el medoide gana el centro "
+        "anterior: el comparador hace 2·acc < 2·mejor + es_ant. Un grupo de un solo dato queda con ese dato como "
+        "centro y un grupo vacío conserva su centro.",
+        "**Lista de miembros y poda.** Antes de calcular el medoide del grupo ~j~ se recorre G y se guardan en L "
+        "los índices de sus miembros, así el costo de cada candidato solo recorre su grupo. Un candidato se "
+        "descarta (poda) apenas su costo parcial deja de ser menor que el mejor; esto no cambia el resultado.",
+        "**Terminación.** El proceso para cuando una fase completa (reasignación o medoides) no cambia nada. Como "
+        "el centro anterior gana los empates, el costo total baja en cada ronda que sigue, así que no hace falta "
+        "un tope de rondas.",
+        "**Hardware disponible.** Cinco memorias bipuerto: X (16 384 × 10, la coordenada ~r~ del dato ~i~ en la "
+        "dirección {~i~, ~r~}), G (1024 × 4, el grupo de cada dato), L (1024 × 10, los miembros del grupo en "
+        "curso), el banco C (16 × 10, el índice del medoide de cada grupo) y la RAM de salida (256 × 10, el "
+        "centro ~j~ en la dirección {~j~, ~r~}). Las direcciones se arman juntando bits, sin sumadores. Los "
+        "cinco sumadores/restadores son U1 a U5 (tabla siguiente); U3 recorre los lazos anidados con una "
+        "máscara: cuando un campo llega a su límite se llena de unos, el +1 lo vuelve 0 y el acarreo pasa al "
+        "campo siguiente.",
+    ], N_GUION, justificar=True)
+    parrafo()
     tabla(["Unidad", "Operación", "Bits", "Uso"], [
-        ["U1", "t + 1", "27", "Conteo de ciclos T"],
-        ["U2", "aux + 1 o j + 1", "14", "Dirección de la ROM, último de la lista L, grupo j"],
-        ["U3", "(cnt or masc) + 1", "25", "Índices {i, h, r}, q, {u, t, r} y r de la salida"],
-        ["U4", "qa − qb", "11", "Diferencia de coordenadas"],
-        ["U5", "acc + |dif|", "24", "Acumula distancias y costos; |d| = (d xor s) + s"],
-    ], [1.6, 3.4, 1.2, 10.3], izq=(3,))
-
-    titulo("E. Pseudoalgoritmo", 2)
-    parrafo("El pseudoalgoritmo (Fig. 4) tiene cuatro partes: carga de la ROM y semillas (rosado), asignación "
-            "de cada punto al centro más cercano (rojo, con el cálculo de la distancia en azul), cálculo del "
-            "medoide de cada grupo (verde: lista de miembros en amarillo y costo de cada candidato en café) y "
-            "escritura de los centros en la RAM de salida (morado). En un empate gana el grupo de menor índice "
-            "y, en el medoide, el centro anterior.")
-    figura_horizontal("pseudoalgoritmo.png", "Pseudo algoritmo propuesto para la solución del problema planteado.")
-
-    titulo("F. Carta ASM del procesador", 2)
-    parrafo("La carta (Fig. 5) tiene 17 estados, S0 … S16. Los estados en azul son ciclos de reloj, los rombos "
-            "amarillos son decisiones y los óvalos verdes son asignaciones condicionales. La Tabla 3 relaciona "
-            "cada estado con su nombre en kmedoides.vhd.")
-    pie_tabla("Estados de la carta ASM y su nombre en el VHDL.")
-    tabla(["Estado", "VHDL", "Función"], [
-        ["S0", "s0", "Espera el pulso de inicio"],
-        ["S1, S2", "s_cab1, s_cab2", "Lee la cabecera de la ROM: k, D y m"],
-        ["S3, S4", "s_lee1, s_lee2", "Copia las coordenadas a la RAM X; semillas C[i] = i"],
-        ["S5, S6", "s_cer, s_cerf", "Centro más cercano de cada punto; guarda G[i]"],
-        ["S7, S8", "s_lis, s_scan", "Arma la lista L de miembros del grupo j"],
-        ["S9 … S12", "s_mc0, s_med, s_md1, s_md2", "Costo de cada candidato a medoide, con poda"],
-        ["S13", "s_gf", "Guarda el medoide C[j] y decide la siguiente fase"],
-        ["S14, S15", "s_sal1, s_sal2", "Escribe los centros en la RAM de salida"],
-        ["S16", "s_fin", "Fin (final = 1); espera un nuevo inicio"],
-    ], [2.2, 5.0, 9.3], izq=(0, 1, 2))
-    doc.add_page_break()
-    carta_en_columnas("asm_kmedoides.png", 4, "Diagrama ASM del algoritmo de solución propuesto")
-
-    titulo("G. Visualizador", 2)
-    parrafo("El visualizador (Fig. 6 y Fig. 7) es una carta ASM de 4 estados: espera de arranque, órdenes de "
-            "configuración, dirección de línea y caracteres. Un contador hace de habilitador, así que no se "
-            "necesita divisor de frecuencia. Un solo convertidor binario a BCD (doble dabble, 32 "
-            "desplazamientos) convierte la coordenada al empezar la línea 1 y T al empezar la línea 2. "
-            "SW3 … SW0 eligen el centro y BTN_EAST la coordenada.")
-    figura_horizontal("pseudo_visualizador.png", "Pseudo algoritmo del visualizador.")
-    carta_en_columnas("asm_visualizador.png", 2, "Diagrama ASM del visualizador")
+        ["U1", "t + 1", "27", "Contador de ciclos T (mientras hab_ram = 1)"],
+        ["U2", "aux + 1  o  j + 1", "14", "Dirección de la ROM, último de la lista L y grupo j"],
+        ["U3", "(cnt or masc) + 1", "25", "Índices {i, r}, {i, h, r}, q, {u, p, r} y r de la salida"],
+        ["U4", "X[A] − X[B]", "11", "Diferencia de una coordenada"],
+        ["U5", "acc + |dif|", "24 + acarreo", "Acumula distancias y costos"],
+    ], [2.0, 4.0, 3.2, 10.6])
+    tabla(["Dato", "Bits", "Razón"], [
+        ["Coordenadas (ROM, X, RAM de salida)", "10", "Complemento a 2, de −512 a 511"],
+        ["Diferencia (U4)", "11", "Resta de dos valores de 10 bits: de −1023 a 1023"],
+        ["acc, mejor (U5)", "24", "Costo máximo: 1024 datos × 10 coordenadas × 1023 ≈ 1,05 × 10⁷ < 2²⁴"],
+        ["T (U1)", "27", "Hasta 2²⁷ ciclos, 2,68 s a 50 MHz"],
+        ["cnt (U3)", "25", "{a (11), b (10), c (4)}: i, q o u hasta 1024; h o p; r hasta 10"],
+        ["aux (U2), dirección de la ROM", "14", "Hasta m·D + 1 = 10 241 palabras"],
+        ["k, D, j", "4", "k de 2 a 15, D de 2 a 10, j de 0 a 14"],
+        ["m", "11", "Hasta 1024"],
+        ["Ganador (win)", "10", "Grupo (4 bits) en la asignación o índice de dato en el medoide"],
+    ], [6.4, 1.5, 11.9])
 
 
-def simulacion():
-    titulo("V. SIMULACIÓN")
-    parrafo("El banco de prueba tb_kmedoides conecta el procesador con la RAM de salida real, lee los k·D "
-            "valores escritos y los compara con un modelo de referencia en Python. También revisa que T empiece "
-            "con leer_rom y termine con la última escritura.")
-    espacio_imagen("Simulación en ISim de tb_kmedoides con el caso «tablero»: clk, inicio, leer_rom, "
-                   "hab_ram, we_ram, dir_ram, datos_ram, final y t_ciclos.",
-                   "Simulación del procesador con el caso «tablero».", alto_cm=6.5, ancho_cm=16.5)
-    espacio_imagen("Detalle del final de la simulación: escrituras en la RAM de salida, final = 1 y "
-                   "t_ciclos = 224.", "Final de la simulación del caso «tablero».", alto_cm=5.0, ancho_cm=16.5)
+def pseudoalgoritmo():
+    subseccion("Pseudoalgoritmo", N_PLANTEAMIENTO)
+    parrafo("Después se planteó el pseudoalgoritmo con el hardware disponible: los nombres son los de los "
+            "registros del procesador, X, G, L y C son las memorias, y cada distancia se calcula con el único "
+            "restador y el único acumulador.")
+    figura("pseudoalgoritmo.png")
+    parrafo("Como se observa, el algoritmo tiene siete bloques:")
+    lista([
+        "El **rectángulo rosa** es el procedimiento previo: pone FINAL y HAB en 0 y, cuando llega INICIO, pone T "
+        "en 0, lee K, D y M de la posición 0 de la ROM y copia las coordenadas en la RAM X. Los primeros K datos "
+        "quedan como centros (C[I] = I) y en su propio grupo (G[I] = I).",
+        "El **rectángulo rojo** asigna cada dato al grupo más cercano. En la primera pasada empieza en I0 = K, "
+        "porque los K primeros ya son centros, y en las siguientes en 0. Si algún G[I] cambia, pone CAMBIO = 1; "
+        "si no cambió nada, sale.",
+        "El **rectángulo azul** es la distancia Manhattan entre el dato I y el centro C[H], coordenada por "
+        "coordenada; si es menor que MEJOR, H es el nuevo ganador.",
+        "El **rectángulo verde** recorre los grupos J y elige el medoide de cada uno. Si el centro de algún grupo "
+        "cambia, pone CAMBIO = 1; si ninguno cambió, sale.",
+        "El **rectángulo amarillo** arma la lista L con los índices de los miembros del grupo J; ULT es la "
+        "posición del último (−1 si el grupo está vacío).",
+        "El **rectángulo café** calcula el costo del candidato L[U], la suma de sus distancias a los miembros "
+        "L[P]. El lazo sigue mientras el candidato pueda ganar (GANA); así se hace la poda.",
+        "El **rectángulo morado** escribe los centros en la RAM de salida, coordenada por coordenada, y termina "
+        "con HAB = 0 y FINAL = 1.",
+    ], N_RECTANGULOS)
 
-    titulo("A. Prueba de escritorio", 2)
-    parrafo("Juego «tablero»: puntos (0,0), (2,0), (4,0), (5,0) y (6,0), con k = 2.")
-    pie_tabla("Prueba de escritorio del caso «tablero».")
+
+def carta_asm():
+    subseccion("Diagrama ASM", N_PLANTEAMIENTO, antes=True)
+    parrafo("Posteriormente, se tradujo el pseudoalgoritmo al diagrama ASM. Por su tamaño, la carta se lee por "
+            "columnas, de izquierda a derecha; las líneas que llegan al borde de una columna siguen en la "
+            "columna siguiente.")
+    carta_por_columnas("asm_kmedoides.png", 6, 2)
+    parrafo("Cada caja rectangular (azul) es un estado con todas las operaciones que se hacen en él, los rombos "
+            "(amarillos) son las decisiones (salidas 1 y 0) y las cajas redondeadas (verdes) son las salidas "
+            "condicionales.")
+    parrafo("El diagrama tiene 17 estados (S0 a S16). Como tiene cajas de salida condicional, describe una "
+            "máquina de estados tipo Mealy: algunas asignaciones dependen de una decisión dentro del mismo "
+            "estado. La relación con el pseudoalgoritmo es directa:")
+    lista([
+        "S0 a S4 son el bloque rosa: S0 espera INICIO; S1 y S2 leen la cabecera (K, D y M), y S3 y S4 copian una "
+        "coordenada de la ROM cada dos ciclos, porque la ROM entrega el dato un ciclo después de recibir la "
+        "dirección. En S4 también se guardan las semillas C[I] = I y G[I] = I.",
+        "S5 y S6 son el bloque rojo y el azul: S5 emite una coordenada por ciclo de la distancia entre el dato I "
+        "y el centro C[H] y, dos ciclos después, compara la distancia completa con MEJOR; S6 guarda el grupo "
+        "ganador en G[I] y pasa al dato siguiente.",
+        "S7 y S8 son el bloque amarillo: arman la lista L del grupo J, revisando un dato por ciclo.",
+        "S9 a S12 son el bloque café: S9 inicia el costo del candidato L[U], S10 suma una distancia por ciclo y "
+        "hace la poda, y S11 y S12 esperan el último término y comparan el costo con MEJOR.",
+        "S13 cierra el bloque verde: guarda el medoide en C[J] y decide si sigue con el grupo siguiente (S7), si "
+        "vuelve a asignar (S5) o si escribe la salida (S14).",
+        "S14 a S16 son el bloque morado: S14 y S15 escriben una coordenada cada dos ciclos en la RAM de salida "
+        "(WE_RAM = 1 en S15) y S16 pone FINAL = 1. Si llega otro INICIO, el proceso empieza de nuevo en S1.",
+    ], N_ESTADOS)
+    parrafo("Las salidas hacia afuera son de tipo Moore: HAB_RAM = 1 en todos los estados menos S0 y S16, "
+            "LEER_ROM = 1 de S1 a S4, WE_RAM = 1 en S15 y FINAL = 1 en S16. T suma 1 en cada ciclo con "
+            "HAB_RAM = 1, así cuenta desde la primera lectura de la ROM hasta la última escritura en la RAM.")
+    parrafo("Con esta representación en diagrama ASM es posible identificar las señales de estado. Sin embargo, "
+            "no es posible deducir el tamaño ni las especificaciones de la palabra de control, pues el "
+            "microprocesador dedicado se describe en alto nivel: no hay un diseño de camino de datos del cual "
+            "deducir el tamaño y los campos de la palabra de control.")
+
+
+def caja_gris():
+    subseccion("Caja gris del microprocesador", N_PLANTEAMIENTO, antes=True)
+    parrafo("La caja gris del microprocesador queda de la siguiente manera", seguir=True)
+    figura("uc_cd.png", ancho=17.0)
+    parrafo("En el diagrama se puede apreciar que para la unidad de control (UC) las entradas son:")
+    lista(["inicio (1 bit)",
+           "Señales de estado (a_es_m, b_es_k, c_es_d, c_es_1, a_es_n, b_es_n, g_es_j, g_q ≠ win_now, vacio, "
+           "jmas_es_k, menor, poda, l2, cambio, movio) (15 bits)",
+           "clk y rst"], N_UC_ENTRADAS)
+    parrafo("y las salidas:")
+    lista(["hab_ram, leer_rom, we_ram y final (4 bits)",
+           "Palabra de control (bits desconocidos)"], N_UC_SALIDAS)
+    parrafo("Para el camino de datos (CD) las entradas son la palabra de control (bits desconocidos), y(17:0), "
+            "clk y rst, y las salidas son x(13:0), dir_ram(7:0), datos_ram(9:0), t_ciclos(26:0), num_k(3:0), "
+            "num_d(3:0) y las 15 señales de estado. Por dentro, el camino de datos tiene las memorias, las "
+            "cinco unidades U1 a U5, el acumulador y el comparador de la sección 1:")
+    figura("caja_gris.png", alto=11.5)
+    tabla(["Señal", "Pregunta en el ASM", "Estados que la usan"], [
+        ["inicio", "INICIO (entrada externa)", "S0, S16"],
+        ["a_es_m", "I = M, Q = M", "S3, S5, S8"],
+        ["c_es_1", "R = 1", "S4"],
+        ["l2", "DISTANCIA COMPLETA", "S5"],
+        ["menor", "ACC < MEJOR, GANA", "S5, S10, S12"],
+        ["b_es_k", "H = K", "S5"],
+        ["cambio", "CAMBIO = 0", "S5, S13"],
+        ["g_q ≠ win_now", "GAN* ≠ G[I]", "S6"],
+        ["g_es_j", "G[Q] = J", "S8"],
+        ["vacio", "ULT = −1", "S9, S13"],
+        ["poda", "PODA", "S10"],
+        ["c_es_d", "R = D", "S10, S15"],
+        ["b_es_n", "P = ULT", "S10"],
+        ["a_es_n", "U = ULT", "S10, S12"],
+        ["movio", "MOVIÓ", "S13"],
+        ["jmas_es_k", "J + 1 = K", "S13, S15"],
+    ], [4.0, 6.5, 4.5])
+
+
+def unidad_control():
+    subseccion("Unidad de control", N_PLANTEAMIENTO)
+    parrafo("La UC estimada del microprocesador diseñado es la siguiente:", seguir=True)
+    figura("uc_kmedoides.png", ancho=20.0)
+    parrafo("Como se puede observar en el diagrama, el registro de estado es de 5 bits, porque guarda 17 estados, "
+            "y con 5 bits podemos representar hasta 32.")
+    parrafo("La ROM de entrada, la cual determina el próximo estado, recibe el estado actual, codificado en 5 bits "
+            "(realimentación), y las condiciones que cambian el estado siguiente: inicio, a_es_m, b_es_k, cambio, "
+            "vacio, poda, c_es_d, b_es_n, a_es_n, jmas_es_k y movio. Las señales c_es_1, l2, menor, g_es_j y "
+            "g_q ≠ win_now no cambian el estado siguiente; solo eligen salidas condicionales (por ejemplo, en S5 "
+            "la decisión ACC < MEJOR solo actualiza MEJOR y GAN). En total la ROM recibe 16 bits de dirección (5 "
+            "del estado y 11 de condiciones) y entrega el próximo estado en 5 bits, así que su dimensión teórica "
+            "es de 2¹⁶ × 5, es decir, una ROM de 65 536 × 5 bits.")
+    parrafo("La ROM de salida, que determina las señales de control para el camino de datos, al ser un modelamiento "
+            "de una máquina de estados de tipo Mealy, necesita el estado actual (5 bits) y también las 16 "
+            "condiciones de las que dependen las salidas condicionales (inicio y las 15 señales de estado), es "
+            "decir, 21 bits de dirección. Su salida es la palabra de control, cuyo número de bits es "
+            "desconocido, más hab_ram, leer_rom, we_ram y final. Por tanto, su dimensión es de 2²¹ × (XX + 4), es "
+            "decir, una ROM de 2 097 152 × (XX + 4) bits.")
+
+
+def visualizador():
+    subseccion("Bloque de visualización para la Spartan-3A/3AN", N_PLANTEAMIENTO, antes=True)
+    parrafo("La tarjeta Spartan-3A/3AN Starter Kit tiene una pantalla LCD de 2 líneas por 16 caracteres con un "
+            "controlador compatible con el HD44780. Se maneja con un bus de 8 bits (LCD_DB) y las señales E, RS "
+            "y RW: cada orden o carácter se escribe poniendo el dato en el bus y dando un pulso en E. El "
+            "visualizador no participa en el cálculo; cuando el procesador termina (hab_ram = 0) pone la "
+            "dirección de la RAM de salida y lee la coordenada elegida.")
+    parrafo("En la línea 1 se muestra el centro elegido con SW3..SW0, la coordenada ~r~ (BTN_EAST pasa a la "
+            "siguiente, de 1 a ~D~) y su valor con signo, por ejemplo C00 x01 = -399. En la línea 2 se muestra "
+            "el número de ciclos, por ejemplo T=000013473.")
+    parrafo("Para la conversión a decimal se usó el algoritmo XS3 (sumar 3 y correr): parte del registro "
+            "decimal en cero y, en cada iteración, a cada dígito BCD mayor que 4 se le suma 3 "
+            "y los dos registros se corren a la izquierda, entrando un bit del binario por la derecha. Un solo "
+            "convertidor de 32 iteraciones convierte |coordenada| al empezar la línea 1 y T al empezar la línea "
+            "2. El valor absoluto de la coordenada se obtiene sin sumador: se invierten los bits que están por "
+            "encima del primer 1. Tampoco hay divisor de frecuencia: el contador CONT trabaja con el mismo reloj "
+            "de 50 MHz y marca 2²⁰ ciclos (21 ms) en el arranque y 2¹¹ ciclos (41 µs) en cada escritura, con E "
+            "en alto en los ciclos 16 a 31 (320 ns).", seguir=True)
+    figura("pseudo_visualizador.png")
+    lista([
+        "El **rectángulo rosa** es el arranque de la LCD: espera 21 ms y escribe las siete órdenes 38h, 38h, "
+        "38h, 38h, 06h, 0Ch y 01h (bus de 8 bits y 2 líneas, avance a la derecha, pantalla encendida, borrar).",
+        "El **rectángulo rojo** refresca la pantalla sin parar: por cada línea carga el número (|coordenada| o "
+        "T), escribe la dirección de la línea (80h o C0h) y luego sus 16 caracteres.",
+        "El **rectángulo verde** es el método XS3: 32 iteraciones de sumar 3 a los dígitos mayores que 4 y "
+        "correr.",
+        "El **rectángulo azul** es la escritura de una orden o un carácter en la LCD, con el pulso E y su tiempo "
+        "de espera.",
+        "El **rectángulo morado** es lo que pasa en todo momento: J sale de los switches, BTN_EAST avanza R de 1 "
+        "a D, y define los 16 caracteres de cada línea.",
+    ], N_VISUALIZADOR)
+    parrafo("Ahora, traducimos el pseudoalgoritmo del visualizador al ASM", seguir=True)
+    carta_por_columnas("asm_visualizador.png", 2, 2)
+    parrafo("Como se puede observar, el ASM del visualizador tiene 4 estados: S0 espera el arranque, S1 escribe "
+            "las órdenes, S2 escribe la dirección de la línea y, en sus primeros 32 ciclos, convierte el número a "
+            "decimal, y S3 escribe los caracteres. También es de tipo Mealy, por sus salidas condicionales. Al "
+            "terminar la línea 2 vuelve a la línea 1, así la pantalla sigue a los switches y al botón.",
+            seguir=True)
+    tabla(["Señal", "Pregunta en el ASM", "Estado"], [
+        ["fin", "CONT = 2²⁰ (S0, S1) o CONT = 2¹¹ (S2, S3)", "S0, S1, S2, S3"],
+        ["n(2:0) = 6", "N = 6", "S1"],
+        ["cont(11:5) = 0", "CONT < 32", "S2"],
+        ["n(3:0) = 15", "COL = 15", "S3"],
+        ["n(4)", "LÍNEA = 1", "S3"],
+    ], [4.0, 8.0, 4.0])
+    parrafo("Ahora, suponemos la unidad de control:", seguir=True)
+    figura("uc_visualizador.png", ancho=20.0)
+    parrafo("Igual que en el procesador, el ASM permite identificar las señales de estado, pero no el tamaño de la "
+            "palabra de control. La UC del visualizador tiene un registro de estado de 2 bits (4 estados), una "
+            "ROM de entrada de 2⁵ × 2 = 32 × 2 bits (el estado y las condiciones fin, N = 6 y COL = 15) y una ROM "
+            "de salida de 2⁷ × XX = 128 × XX bits (el estado y las 5 condiciones). Las unidades del visualizador "
+            "son propias: los contadores CONT (21 bits), N (5 bits) y R (4 bits), y la tabla ajuste_bcd, que no "
+            "es un sumador; no comparte los sumadores del procesador.")
+
+
+def sistema():
+    subseccion("Caja gris de la implementación completa para la Spartan-3A/3AN", N_PLANTEAMIENTO, antes=True)
+    parrafo("El sistema completo tiene cinco bloques, conectados en la entidad top_kmedoides:", seguir=True)
+    figura("sistema.png", alto=12.5)
+    parrafo("Los bloques que se pueden observar son los siguientes:")
+    lista([
+        "**antirrebote:** muestrea BTN_NORTH y BTN_EAST cada 2¹⁹ ciclos (10,5 ms) con un contador libre y "
+        "entrega un pulso de un ciclo por pulsación. Todo el diseño trabaja con el mismo reloj.",
+        "**rom_datos:** ROM de prueba de 1024 × 18 bits con lectura síncrona; tiene el juego «separados» (64 "
+        "datos, D = 8, k = 4).",
+        "**kmedoides:** el microprocesador dedicado.",
+        "**ram_salida:** RAM de 256 × 10 bits con un solo bus de datos de entrada/salida y un bus de "
+        "direcciones. La dirección la pone el procesador mientras hab_ram = 1 y el visualizador cuando "
+        "hab_ram = 0 (MUX).",
+        "**visualizador_lcd:** el ASM de la LCD de la sección 6.",
+    ], N_BLOQUES)
+    tabla(["Archivo", "Contenido", "Librería"], [
+        ["top_kmedoides.vhd", "Tope: conecta los bloques (port map) y el MUX de la dirección de la RAM",
+         "std_logic_1164"],
+        ["kmedoides.vhd", "ASM del procesador (un process con case st), U1 a U5 y las memorias X, G, L y C",
+         "std_logic_unsigned"],
+        ["ram_x.vhd, ram_g.vhd, ram_l.vhd", "RAM bipuerto con el modelo del curso y lectura síncrona",
+         "std_logic_unsigned"],
+        ["banco_c.vhd", "Banco de registros C, lectura asíncrona", "std_logic_unsigned"],
+        ["ram_salida.vhd", "RAM de salida con bus de datos inout", "std_logic_unsigned"],
+        ["rom_datos.vhd", "ROM de prueba (la genera modelo/generar_rom_vhdl.py)", "std_logic_unsigned"],
+        ["visualizador_lcd.vhd", "ASM de la LCD y convertidor XS3", "std_logic_unsigned"],
+        ["ajuste_bcd.vhd", "Paso de XS3: suma 3 si el dígito es mayor que 4 (tabla)", "std_logic_1164"],
+        ["antirrebote.vhd", "Antirrebote de BTN_NORTH y BTN_EAST", "std_logic_unsigned"],
+        ["kmedoides.ucf", "Pines y restricción del reloj (PERIOD = 20 ns)", "—"],
+    ], [6.2, 10.6, 4.2])
+
+
+def resultados():
+    seccion("Resultados en ISE", nueva_pagina=True)
+    subseccion("Caja negra del procesador (top_kmedoides)", N_RESULTADOS)
+    parrafo("La caja negra generada por ISE debe tener los mismos puertos de la caja negra planteada: CLK_50MHZ, "
+            "BTN_SOUTH, BTN_NORTH, BTN_EAST y SW[3:0] como entradas, y LED[7:0], LCD_E, LCD_RS, LCD_RW y "
+            "LCD_DB[7:0] como salidas.", seguir=True)
+    espacio("Captura de View RTL Schematic: símbolo de top_kmedoides con sus puertos.", alto=8.0, ancho=13.0)
+
+    subseccion("Caja gris del procesador (kmedoides)", N_RESULTADOS)
+    parrafo("El esquema RTL completo del procesador es demasiado grande. Por eso la siguiente tabla lista sus "
+            "bloques según el reporte de síntesis de XST, con el diseño completo sintetizado para el "
+            "xc3s700an-5-fgg484 y Optimization Goal = Area.", seguir=True)
+    espacio("Captura del esquema RTL de top_kmedoides con sus bloques (botones, rom, procesador, ram y pantalla).",
+            alto=9.0, ancho=20.0)
+    tabla(["Bloque", "Tamaño", "Línea del VHDL", "Uso"], [
+        ["RAM X (ram_x)", "16 384 × 10 bipuerto, 10 RAMB16", "141", "Coordenadas {i, r}"],
+        ["RAM G (ram_g)", "1024 × 4, 1 RAMB16", "144", "Grupo de cada dato"],
+        ["RAM L (ram_l)", "1024 × 10 bipuerto, 1 RAMB16", "147", "Miembros del grupo J"],
+        ["Banco C (banco_c)", "16 × 10, RAM distribuida (20 LUT)", "150", "Medoide de cada grupo"],
+        ["U1, sumador", "27 bits", "182", "T + 1"],
+        ["U2, sumador", "14 bits", "184", "aux + 1 o j + 1"],
+        ["U3, sumador", "25 bits", "185", "(cnt or masc) + 1"],
+        ["U4, restador", "11 bits", "187", "X[A] − X[B]"],
+        ["U5, sumador", "25 bits (24 y el acarreo)", "190", "acc + |dif|"],
+        ["Comparador menor", "25 bits", "205", "acc < mejor, con es_ant"],
+        ["Comparadores de igualdad", "11, 10 y 4 bits (10 en total)", "194 a 207, 303",
+         "Señales de estado (a_es_m, b_es_k, c_es_d, …)"],
+        ["Registros", "161 flip-flops", "—", "Camino de datos; XST quita aux_11 … aux_13"],
+        ["FSM_0 (st)", "17 estados, one-hot (17 flip-flops)", "217", "Unidad de control"],
+        ["ROM de datos (rom_datos)", "1024 × 18, 1 RAMB16", "top: 107", "Cabecera y coordenadas"],
+        ["RAM de salida (ram_salida)", "256 × 10, 1 RAMB16", "top: 118", "Centros {j, r}"],
+    ], [5.4, 6.8, 3.2, 7.4], tam=10)
+    parrafo("El reporte confirma la ruta de datos del ASM: XST encontró 5 sumadores/restadores (un restador de "
+            "11 bits, un sumador de 14, dos de 25 y uno de 27), que son U4, U2, U3, U5 y U1, así que se cumple el "
+            "máximo de cinco. Cada operación está escrita una sola vez como señal concurrente y los estados solo "
+            "toman su resultado; si se escribiera x <= x + 1 en cada estado, XST pondría un sumador por línea.")
+    parrafo("El reporte de síntesis de XST reconoció la unidad de control como una FSM (FSM_0, señal st) con 17 "
+            "estados, 35 transiciones, 11 entradas y 20 salidas. Usa el reloj clk por flanco de subida y el reset "
+            "asíncrono rst, que lleva a s0. Las 11 entradas son inicio y las diez señales de estado que deciden "
+            "el estado siguiente (la ROM de entrada de la sección 5):")
+    lista(["a_es_m: I = M o Q = M (s_lee1, s_cer y s_scan)",
+           "b_es_k: H = K (s_cer)",
+           "cambio: CAMBIO = 0 (s_cer y s_gf)",
+           "vacio: ULT = −1 (s_mc0)",
+           "poda: PODA (s_med)",
+           "c_es_d: R = D (s_med y s_sal2)",
+           "b_es_n: P = ULT (s_med)",
+           "a_es_n: U = ULT (s_med y s_md2)",
+           "jmas_es_k: J + 1 = K (s_gf y s_sal2)",
+           "movio: MOVIÓ (s_gf)"], N_FSM)
+    espacios_pareja("Captura del esquema RTL de la FSM del procesador (FSM_0, señal st).",
+                    "Captura del símbolo de la FSM (FSM_0) en el esquema RTL.", alto=7.5, ancho=10.5)
+    parrafo("Como se puede observar en la síntesis, aparecen 17 flip-flops (FFd1 a FFd17, uno por estado): en la "
+            "optimización el reporte dice Optimizing FSM <procesador/st/FSM> on signal <st[1:17]> with one-hot "
+            "encoding. Con la codificación automática XST eligió one-hot, que usa 17 flip-flops en vez de los 5 "
+            "de la UC de la sección 5, pero simplifica la lógica de cada transición y de cada salida. En el "
+            "visualizador XST también usó one-hot para sus 4 estados (registro st de 4 bits).")
+
+    subseccion("Estadísticas ISE", N_RESULTADOS, antes=True)
+    tabla(["Parámetro", "Usado", "Disponible", "Porcentaje de uso"], [
+        ["Slices ocupados", "446", "5 888", "7,6 %"],
+        ["Slice Flip Flops", "297", "11 776", "2,5 %"],
+        ["LUT de 4 entradas (lógica)", "789", "11 776", "6,7 %"],
+        ["LUT en total (con route-thru y RAM distribuida)", "848", "11 776", "7,2 %"],
+        ["RAMB16BWE", "14", "20", "70 %"],
+        ["IOB", "27", "372", "7,3 %"],
+        ["BUFGMUX", "1", "24", "4,2 %"],
+        ["Memorias RAM bipuerto", "5", "10 (máximo del proyecto)", "50 %"],
+        ["Sumadores/restadores", "5", "5 (máximo del proyecto)", "100 %"],
+        ["Periodo mínimo estimado por XST", "13,837 ns (72,3 MHz)", "20 ns (reloj de 50 MHz)", "69,2 % del periodo"],
+        ["Mejor periodo después de Place & Route", "18,090 ns (55,3 MHz)", "20 ns", "90,5 % del periodo"],
+        ["Holgura de setup después de Place & Route", "1,910 ns", "—", "—"],
+        ["Holgura de hold", "0,850 ns", "—", "—"],
+        ["Restricción PERIOD = 20 ns", "Cumplida", "—", "—"],
+    ], [8.6, 4.4, 5.0, 4.0], tam=10)
+    parrafo("Según los reportes, el diseño ocupa el 7,6 % de los slices de la FPGA; el recurso que más usa son los "
+            "bloques RAMB16 (14 de 20): 10 de la RAM X, 1 de G, 1 de L, 1 de la RAM de salida y 1 de la ROM de "
+            "prueba. Para que XST use estos bloques, la lectura de las memorias va dentro del flanco de reloj; "
+            "con lectura asíncrona la RAM X (163 840 bits) quedaría en LUT y no cabría en la FPGA. El banco C es "
+            "pequeño y queda en RAM distribuida (20 LUT), porque se lee en el mismo ciclo. XST cuenta 307 "
+            "flip-flops en total, que son los 297 de los slices más los 10 de los IOB.", justificar=True)
+    parrafo("Se probaron las dos opciones de Optimization Goal: con Area el diseño usa 446 slices y con Speed 462. "
+            "Las dos cumplen los 20 ns del reloj (18,09 ns con Area y 15,12 ns con Speed), y como la evaluación "
+            "prioriza los recursos después de la efectividad, se dejó Area.", justificar=True)
+    parrafo("En cuanto al desempeño temporal, XST estima un periodo mínimo de 13,837 ns. Su camino crítico va del "
+            "registro de estado al registro mejor (best): pasa por la lectura asíncrona del banco C, la "
+            "comparación es_ant (L[U] = C[J]), el comparador menor de 25 bits y los multiplexores de win y best. "
+            "Son 38 niveles de lógica y el 59,8 % del retardo es lógica. Después de Place & Route el mejor "
+            "periodo es 18,090 ns, con una holgura de setup de 1,910 ns y de hold de 0,850 ns, así que se cumple "
+            "PERIOD = 20 ns y el diseño funciona con el reloj de 50 MHz de la tarjeta.", justificar=True)
+    parrafo("Por último, las advertencias que manda ISE", seguir=True)
+    tabla(["Mensaje", "Explicación"], [
+        ["Xst:646: suma_ext<0> is assigned but never used",
+         "Ese bit solo sirve para meter el acarreo de entrada (el signo de la diferencia) en la suma de U5. No "
+         "afecta el resultado."],
+        ["Xst:646: adj<35> is assigned but never used",
+         "Al correr el registro BCD del visualizador el bit más alto se descarta; 9 dígitos alcanzan para T."],
+        ["Xst:647: Input <x<13:10>> is never used (rom_datos)",
+         "La ROM de prueba tiene 1024 palabras y solo usa los 10 bits bajos de la dirección; el procesador "
+         "entrega 14 bits para una ROM de hasta 10 241 palabras."],
+        ["Xst:1781: Signal <rom> is used but never assigned",
+         "La ROM solo tiene valor inicial (es de solo lectura); XST la arma como un bloque RAMB16 con ese "
+         "contenido."],
+        ["Xst:2677: aux_11 … aux_13 sin conexión",
+         "Esos bits de aux solo van a x(13:11), que la ROM de prueba no usa; XST quita los 3 flip-flops."],
+        ["Xst:2040 y Xst:2042: tristates replaced by logic (datos_ram)",
+         "El bus datos_ram es de entrada/salida, como pide el enunciado. Dentro de la FPGA no hay buffers de "
+         "tres estados, así que XST los cambia por multiplexores; el funcionamiento es el mismo."],
+        ["PhysDesignRules:812: Dangling pin <DOA…>, <DIA…>",
+         "Pines de datos de los RAMB16 que no se usan (las memorias tienen 4, 10 o 18 bits de ancho); no "
+         "afecta."],
+        ["INFO Xst:3218: RAM <Mram_ram_blk> on LUTs (banco_c)",
+         "El banco C tiene lectura asíncrona y queda en RAM distribuida; es lo buscado porque es pequeño."],
+    ], [8.2, 14.0], tam=10)
+
+    subseccion("Simulaciones – banco de prueba", N_RESULTADOS)
+    espacio("Captura de ISim con tb_kmedoides, caso «tablero», de 0 a 5 µs: clk, rst, inicio, leer_rom, "
+            "hab_ram, we_ram, dir_ram, datos_ram, final y t_ciclos.", alto=9.5, ancho=22.0)
+    parrafo("En la figura se aprecia el funcionamiento del procesador con el caso «tablero»: los datos (0,0), "
+            "(2,0), (4,0), (5,0) y (6,0), con k = 2. El banco de prueba activa inicio durante un ciclo de reloj, "
+            "de los 90 ns a los 110 ns; en ese flanco leer_rom y hab_ram pasan a uno y empieza el conteo. La "
+            "carga de la ROM termina a los 570 ns (leer_rom = 0); después vienen la asignación y los medoides, y "
+            "entre los 4,45 µs y los 4,57 µs se escriben los cuatro valores de la RAM de salida (we_ram = 1, "
+            "dir_ram = 01h, 02h, 11h y 12h, datos 0, 0, 5 y 0). A los 4,59 µs hab_ram baja, final pasa a uno y "
+            "t_ciclos queda en 224, es decir, 4,48 µs a 50 MHz.")
+    parrafo("El resultado coincide con la prueba de escritorio del algoritmo:", seguir=True)
     tabla(["Paso", "Centros", "Grupos G", "Detalle"], [
-        ["Semillas", "(0,0), (2,0)", "0, 1, –, –, –", "Los primeros k puntos"],
-        ["Asignación", "", "0, 1, 1, 1, 1", "(4,0), (5,0), (6,0) quedan más cerca de (2,0)"],
-        ["Medoides 1", "(0,0), (4,0)", "", "Grupo 1: costos 9, 5, 5, 7; gana (4,0)"],
+        ["Semillas", "(0,0), (2,0)", "0, 1, –, –, –", "Los primeros k datos"],
+        ["Asignación", "", "0, 1, 1, 1, 1", "(4,0), (5,0) y (6,0) quedan más cerca de (2,0)"],
+        ["Medoides 1", "(0,0), (4,0)", "", "Grupo 1: costos 9, 5, 5 y 7; gana (4,0), (5,0) solo empata"],
         ["Reasignación 1", "", "0, 0, 1, 1, 1", "(2,0) empata y queda en el grupo 0"],
-        ["Medoides 2", "(0,0), (5,0)", "", "Grupo 1 = {(4,0), (5,0), (6,0)}: costos 3, 2, 3"],
-        ["Reasignación 2", "", "0, 0, 1, 1, 1", "Sin cambios: termina"],
-        ["Salida", "(0,0), (5,0)", "", "La simulación da lo mismo con T = 224"],
-    ], [2.8, 2.8, 3.0, 7.9], izq=(0, 3))
-
-    titulo("B. Casos de prueba", 2)
-    parrafo("Se simularon 53 casos (los del documento, casos de borde y 40 aleatorios) y 300 casos de estrés; "
-            "todos dieron los centros del modelo de referencia. La Tabla 5 resume algunos.")
-    pie_tabla("Ciclos de reloj (T) por caso.")
+        ["Medoides 2", "(0,0), (5,0)", "", "Grupo 1 = {(4,0), (5,0), (6,0)}: costos 3, 2 y 3"],
+        ["Reasignación 2", "", "0, 0, 1, 1, 1", "Sin cambios: escribe la salida"],
+    ], [3.6, 3.4, 3.4, 11.0])
+    parrafo("Además se simularon 53 casos (los del documento, casos de borde y 40 aleatorios) y 300 casos de "
+            "estrés; todos dieron los centros del modelo de referencia en Python (modelo/kmedoides_ref.py). La "
+            "tabla muestra el tiempo de algunos:", seguir=True)
     tabla(["Caso", "m", "D", "k", "T (ciclos)", "Tiempo a 50 MHz"], [
         ["tablero", "5", "2", "2", "224", "4,5 µs"],
         ["separados (ROM de la tarjeta)", "64", "8", "4", "13 473", "0,27 ms"],
@@ -524,90 +748,52 @@ def simulacion():
         ["d10_k15", "40", "10", "15", "22 612", "0,45 ms"],
         ["grande_agrupado", "1024", "4", "8", "1 162 226", "23 ms"],
         ["grande_aleatorio", "1024", "10", "15", "1 929 818", "39 ms"],
-    ], [5.2, 1.4, 1.2, 1.2, 3.0, 3.2], izq=(0,))
+    ], [6.4, 1.6, 1.6, 1.6, 3.4, 3.8])
 
-
-def implementacion():
-    titulo("VI. IMPLEMENTACIÓN")
-    parrafo("El diseño se sintetizó en ISE 14.7 para el XC3S700AN-FGG484, velocidad −5, con Optimization "
-            "Goal = Area. La Tabla 6 muestra los recursos del sistema completo.")
-    pie_tabla("Recursos del sistema completo (ISE 14.7, Area).")
-    tabla(["Recurso", "Usado", "Disponible", "%"], [
-        ["Slices", "446", "5 888", "7"],
-        ["Flip-flops", "297", "11 776", "2"],
-        ["LUT de 4 entradas", "789", "11 776", "6"],
-        ["RAMB16", "14", "20", "70"],
-        ["IOB", "27", "372", "7"],
-        ["Sumadores/restadores", "5", "máx. 5", ""],
-        ["Mejor periodo tras Place & Route", "18,09 ns", "20 ns (50 MHz)", ""],
-    ], [6.0, 3.0, 3.5, 1.5], izq=(0,))
-    espacio_imagen("Resumen de utilización del diseño en ISE (Design Summary) o reporte de MAP.",
-                   "Resumen de recursos en ISE.", alto_cm=6.0, ancho_cm=15.0)
-    espacio_imagen("Esquema RTL de top_kmedoides (View RTL Schematic).",
-                   "Esquema RTL del sistema.", alto_cm=6.0, ancho_cm=15.0)
-    espacios_pareja([
-        ("Foto de la tarjeta con la LCD mostrando «C00 x01 = -399».", "Centro 0, coordenada 1 en la LCD."),
-        ("Foto de la LCD mostrando «T=000013473».", "Número de ciclos en la LCD."),
-    ])
-
-
-def analisis():
-    titulo("VII. ANÁLISIS DE RESULTADOS")
-    parrafo("El número de ciclos crece con m·k·D en la asignación y con el tamaño de cada grupo en el cálculo "
-            "de los medoides: la carga toma 2·m·D + 1 ciclos y cada punto se asigna en k·D + 2 ciclos. La poda "
-            "descarta un candidato apenas su costo parcial deja de ser menor que el mejor, sin cambiar el "
-            "resultado. En el caso más grande (1024 puntos, D = 10, k = 15) el proceso tarda 39 ms.")
-    parrafo("Los 14 bloques RAMB16 son 10 de la RAM X (16 384 × 10 bits), 1 de G, 1 de L, 1 de la RAM de "
-            "salida y 1 de la ROM de prueba. Para que XST use estos bloques, la lectura de las memorias va "
-            "dentro del flanco de reloj; con lectura asíncrona la RAM X quedaría en LUT y no cabría en la FPGA. "
-            "El banco C es pequeño y sí se lee en el mismo ciclo.")
-    parrafo("Con Area el sistema usa 446 slices, 16 menos que con Speed. El camino crítico va del registro de "
-            "estado, pasa por la lectura del banco C y el comparador de 25 bits, y llega al registro best: "
-            "18,09 ns tras Place & Route, dentro de los 20 ns del reloj de 50 MHz.")
+    subseccion("Prueba en la tarjeta", N_RESULTADOS)
+    parrafo("Con la ROM «separados», al presionar BTN_NORTH el procesador termina en 13 473 ciclos (0,27 ms) y "
+            "la LCD muestra el centro y la coordenada elegidos con SW3..SW0 y BTN_EAST, y el número de ciclos.",
+            seguir=True)
+    espacios_pareja("Foto de la tarjeta con la LCD mostrando «C00 x01 = -399».",
+                    "Foto de la LCD mostrando «T=000013473» y los LED.")
 
 
 def conclusiones():
-    titulo("VIII. CONCLUSIONES")
-    vinetas([
-        "La carta ASM se tradujo directamente a VHDL: cada caja de estado es una opción del case y dura un "
-        "ciclo, lo que permitió contar los ciclos exactos del proceso.",
-        "Escribir cada operación una sola vez y compartirla entre estados dejó el diseño en 5 "
-        "sumadores/restadores; el contador con máscara cuenta tres índices con un solo sumador.",
-        "La lectura síncrona de las memorias fue necesaria para usar los bloques RAMB16 de la FPGA.",
-        "El sistema ocupa el 7 % de los slices y cumple 50 MHz, y los 53 casos de prueba y los 300 de estrés "
-        "dieron los mismos centros que el modelo de referencia.",
-        "El visualizador de 4 estados muestra los centros y T en la LCD sin divisor de frecuencia y con un "
-        "solo convertidor binario a BCD.",
-    ])
-
-
-def referencias():
-    titulo("REFERENCIAS")
-    for r in [
-        "[1] L. Kaufman y P. J. Rousseeuw, Finding Groups in Data: An Introduction to Cluster Analysis. "
-        "Nueva York: Wiley, 1990.",
-        "[2] Xilinx, Spartan-3A/3AN FPGA Starter Kit Board User Guide, UG334 (v1.1), 2008.",
-        "[3] Xilinx, Spartan-3 Generation FPGA User Guide, UG331.",
-        "[4] Xilinx, XST User Guide for Virtex-4, Virtex-5, Spartan-3, and Newer CPLD Devices, UG627.",
-        "[5] Hitachi, HD44780U (LCD-II) Dot Matrix Liquid Crystal Display Controller/Driver, hoja de datos.",
-        "[6] A. Gaona, guía del proyecto final y ejemplos de clase, Laboratorio de Análisis y Diseño de "
-        "Microprocesadores, Universidad Distrital, 2026.",
-    ]:
-        p = parrafo(r, tam=10, alinear=WD_ALIGN_PARAGRAPH.LEFT, despues=2)
-        p.paragraph_format.left_indent = Cm(0.8)
-        p.paragraph_format.first_line_indent = Cm(-0.8)
+    seccion("Conclusiones")
+    lista([
+        "El planteamiento del ASM en alto nivel permitió pasar del pseudoalgoritmo al VHDL casi línea por línea: "
+        "cada caja de estado es un when del case y cada rombo es un if. Los lazos (la carga de la ROM, la "
+        "distancia, la lista de miembros y el costo de cada candidato) quedaron en estados que se repiten hasta "
+        "que se cumple su condición, así el ASM queda en 17 estados.",
+        "Escribir cada operación una sola vez como señal concurrente hizo que la síntesis armara solo 5 "
+        "sumadores/restadores, como pide el proyecto. El contador con máscara (U3) recorre hasta tres índices "
+        "anidados con un solo sumador, y el valor absoluto usa el acarreo de entrada del acumulador.",
+        "La lectura síncrona de las memorias fue necesaria para usar los bloques RAMB16: la RAM X tiene 163 840 "
+        "bits y en LUT no cabría en la FPGA. El costo es un ciclo de espera en cada lectura, que se cubre con "
+        "lecturas anticipadas y una tubería de dos etapas en la distancia.",
+        "El tiempo de cálculo depende del número de rondas y del tamaño de los grupos: 224 ciclos para el caso "
+        "«tablero», 13 473 (0,27 ms) para la ROM de la tarjeta y 1 929 818 (39 ms) para 1024 datos de 10 "
+        "dimensiones con 15 centros. La poda reduce el costo del medoide sin cambiar el resultado.",
+        "La caja gris y las ROM de la unidad de control muestran que el ASM basta para conocer las señales de "
+        "estado y el tamaño del registro de estado y de la ROM de entrada, pero no la palabra de control, que "
+        "solo aparece al sintetizar la descripción de alto nivel. El reporte de ISE confirmó la FSM de 17 "
+        "estados con 11 entradas, los 5 sumadores/restadores, el 7,6 % de los slices y el cumplimiento del "
+        "reloj de 50 MHz.",
+    ], N_CONCLUSIONES)
 
 
 if __name__ == "__main__":
-    preparar()
     portada()
-    introduccion()
-    marco()
-    diseno()
-    simulacion()
-    implementacion()
-    analisis()
+    planteamiento()
+    analisis_algoritmo()
+    pseudoalgoritmo()
+    carta_asm()
+    caja_gris()
+    unidad_control()
+    visualizador()
+    sistema()
+    resultados()
     conclusiones()
-    referencias()
+    doc.core_properties.title = "Proyecto final – Implementación del algoritmo K-medoides con diagramas ASM"
     doc.save(SALIDA)
-    print("escrito:", SALIDA, "-", n_fig[0], "figuras,", n_tab[0], "tablas")
+    print("escrito:", SALIDA)

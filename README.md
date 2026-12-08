@@ -15,9 +15,9 @@ elegido con los interruptores y el número de ciclos.
 
 El informe completo (caja negra, caja gris, carta ASM, asignación de sumadores, prueba de
 escritorio, verificación, recursos, pasos en ISE y guía de sustentación) está en
-[`docs/informe.md`](docs/informe.md). El informe corto para entregar, en Word y con
-espacios para las capturas de ISE/ISim y las fotos de la tarjeta, es
-[`docs/informe_final.docx`](docs/informe_final.docx) (se regenera con
+[`docs/informe.md`](docs/informe.md). El informe para entregar, en Word con el formato y
+la estructura del informe del Taller 5 y con espacios para las capturas de ISE/ISim y las
+fotos de la tarjeta, es [`docs/informe_final.docx`](docs/informe_final.docx) (se regenera con
 `python3 docs/generar_informe.py`; requiere `pip install python-docx pillow`).
 
 ## Archivos
@@ -38,7 +38,8 @@ espacios para las capturas de ISE/ISim y las fotos de la tarjeta, es
 | `sim/simular.sh`, `sim/revisar_reglas.py`, `sim/estimar_xilinx.sh` | simulación con GHDL, revisión de reglas, estimación de recursos |
 | `docs/figuras/*.drawio`, `*.png` | figuras del informe en draw.io (editables en https://app.diagrams.net) y su PNG |
 | `docs/figuras/generar_figuras.py`, `drawio.py` | generan los `.drawio` (datos del pseudoalgoritmo y de las cartas ASM) |
-| `docs/generar_informe.py`, `docs/informe_final.docx` | informe corto en Word |
+| `docs/generar_informe.py`, `docs/informe_final.docx` | informe en Word (formato del Taller 5) |
+| `docs/plantilla_informe.docx` | Word del Taller 5 sin contenido: estilos, página y listas que usa `generar_informe.py` |
 
 ## Formato de la ROM y de la RAM de salida
 
