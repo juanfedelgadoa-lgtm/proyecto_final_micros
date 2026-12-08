@@ -39,6 +39,7 @@ fotos de la tarjeta, es [`docs/informe_final.docx`](docs/informe_final.docx) (se
 | `docs/figuras/*.drawio`, `*.png` | figuras del informe en draw.io (editables en https://app.diagrams.net) y su PNG |
 | `docs/figuras/generar_figuras.py`, `drawio.py` | generan los `.drawio` (datos del pseudoalgoritmo y de las cartas ASM) |
 | `docs/generar_informe.py`, `docs/informe_final.docx` | informe en Word (formato del Taller 5) |
+| `docs/generar_ejemplo_rom.py`, `docs/ejemplo_rom.docx` | solo la subsección «Ejemplo con la ROM de la tarjeta», para pegarla en un informe ya editado |
 | `docs/plantilla_informe.docx` | Word del Taller 5 sin contenido: estilos, página y listas que usa `generar_informe.py` |
 
 ## Formato de la ROM y de la RAM de salida

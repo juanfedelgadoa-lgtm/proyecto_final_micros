@@ -10,8 +10,12 @@ docs/plantilla_informe.docx es el Word del Taller 5 sin su contenido: deja los
 estilos, la página, la numeración de las listas y el estilo de tabla.
 
 Usa las figuras PNG de docs/figuras/ (exportadas de los .drawio). Donde va una
-captura de ISE o ISim, o una foto de la tarjeta, queda un recuadro gris con la
-descripción de lo que se debe pegar.
+captura de ISE o una foto de la tarjeta queda un recuadro gris con la
+descripción de lo que se debe pegar. Las tablas del ejemplo con la ROM salen
+del modelo de referencia (modelo/kmedoides_ref.py).
+
+docs/generar_ejemplo_rom.py escribe solo esa subsección en
+docs/ejemplo_rom.docx, para pegarla en un Word ya editado.
 
 Requiere:  pip install python-docx pillow
 Uso:       python3 docs/generar_informe.py
@@ -19,6 +23,7 @@ Uso:       python3 docs/generar_informe.py
 import io
 import os
 import re
+import sys
 
 from docx import Document
 from docx.enum.table import WD_CELL_VERTICAL_ALIGNMENT, WD_ROW_HEIGHT_RULE, WD_TABLE_ALIGNMENT
@@ -33,6 +38,9 @@ FIG = os.path.join(AQUI, "figuras")
 PLANTILLA = os.path.join(AQUI, "plantilla_informe.docx")
 SALIDA = os.path.join(AQUI, "informe_final.docx")
 GRIS = RGBColor(0x59, 0x59, 0x59)
+
+sys.path.insert(0, os.path.join(AQUI, os.pardir, "modelo"))
+from kmedoides_ref import codificar_rom, juegos_documento, kmedoides, man  # noqa: E402
 
 ANCHO_UTIL = 27.94 - 2 * 2.5      # cm, carta horizontal con las márgenes del Taller 5
 ALTO_FIG = 14.6                   # cm, alto máximo de una figura (alto útil: 15,59 cm)
@@ -828,6 +836,116 @@ def sistema():
     ], [7.6, 1.4, 8.4, 5.4], tam=10)
 
 
+def _num(v):
+    return str(v).replace("-", "−")
+
+
+def _coords(p):
+    return ", ".join(_num(v) for v in p)
+
+
+# Ciclos de cada candidato del grupo 0 en el ejemplo (s_mc0 + s_med + s_md1 + s_md2), medidos con GHDL en el
+# estado st de kmedoides. Los dos primeros se calculan completos (n·D + 3 = 131); los demás se podan.
+CICLOS_CANDIDATO = [131, 131, 123, 123, 122, 120, 117, 127, 124, 123, 123, 122, 120, 117, 127, 124]
+
+
+def ejemplo_rom(num=N_RESULTADOS):
+    """Ejemplo con la ROM de la tarjeta (juego «separados»): datos, pasos del procesador y resultado."""
+    X, k = juegos_documento()["separados"]
+    m, D = len(X), len(X[0])
+    C, G, rondas = kmedoides(X, k)
+    assert (m, D, k) == (64, 8, 4) and C == [4, 5, 6, 7] and rondas == 1
+    assert all(X[i][r] == -400 + 250 * (i % 4) + ((i // 4 + r) % 7) for i in range(m) for r in range(D))
+    assert G == [i % 4 for i in range(m)]           # la asignación inicial ya es la final
+    rom = codificar_rom(X, k)
+
+    def palabra(d):
+        b = format(rom[d], "018b")
+        return b[:4] + " " + b[4:8] + " " + b[8:] if d == 0 else b[:8] + " " + b[8:]
+
+    def contenido(d):
+        i, r = divmod(d - 1, D)
+        return "X[{}, {}] = {}".format(i, r + 1, _num(X[i][r]))
+
+    subseccion("Ejemplo con la ROM de la tarjeta", num)
+    parrafo("Para mostrar el procedimiento completo se sigue el juego de datos que trae la ROM de la tarjeta "
+            "(rom_datos.vhd, juego «separados»): m = 64 datos de D = 8 coordenadas que se agrupan en k = 4 grupos. "
+            "La ROM tiene 1 + m·D = 513 palabras de 18 bits: la cabecera y las 512 coordenadas en complemento a "
+            "dos, dato por dato.", justificar=True, seguir=True)
+    filas = [["0", palabra(0), "Cabecera: k = 0100 = 4, D = 1000 = 8, m = 0001000000 = 64"]]
+    for d in (1, 2, None, 8, 9, None, 512):
+        filas.append(["…", "…", "…"] if d is None else [str(d), palabra(d), contenido(d)])
+    tabla(["Dirección", "Palabra (18 bits)", "Contenido"], filas, [3.0, 6.4, 11.0], tam=10)
+    parrafo("Cada coordenada vale X[I, R] = −400 + 250·(I mod 4) + ((⌊I/4⌋ + R − 1) mod 7), con I = 0 … 63 y "
+            "R = 1 … 8. Así los datos forman cuatro nubes separadas 250 unidades: los datos 0, 4, 8, … quedan "
+            "cerca de −400; los 1, 5, 9, … cerca de −150; los 2, 6, 10, … cerca de 100, y los 3, 7, 11, … cerca "
+            "de 350. Dentro de una nube cada coordenada cambia a lo sumo 6 unidades, por eso se espera un centro "
+            "en cada nube.", justificar=True)
+
+    parrafo("El procesador sigue estos pasos (los estados son los de la carta ASM):", seguir=True)
+    tabla(["Paso", "Estados", "Qué hace", "Qué se obtiene", "Ciclos"], [
+        ["1. Cabecera", "s_cab1, s_cab2", "Lee la palabra 0 de la ROM", "k = 4, D = 8, m = 64", "2"],
+        ["2. Carga", "s_lee1, s_lee2", "Copia las 512 coordenadas en la RAM X, dos ciclos por palabra",
+         "X[0] … X[63] en la RAM X", "2·m·D + 1 = 1025"],
+        ["3. Semillas y asignación", "s_cer, s_cerf", "Toma como centros los primeros k datos, C[0..3] = 0, 1, "
+         "2, 3, y busca el centro más cercano de los datos 4 … 63", "G[I] = I mod 4: 16 datos por grupo",
+         "(m − k)(k·D + 2) + 1 = 2041"],
+        ["4. Medoides", "s_lis a s_gf", "Arma la lista L de cada grupo y calcula el costo de cada candidato",
+         "C[0..3] = 4, 5, 6, 7; CAMBIO = 1", "4 × 2041 = 8164"],
+        ["5. Reasignación", "s_cer, s_cerf", "Busca otra vez el centro más cercano de los 64 datos",
+         "Ningún G[I] cambia: CAMBIO = 0", "m(k·D + 2) + 1 = 2177"],
+        ["6. Salida", "s_sal1, s_sal2", "Escribe las k·D = 32 coordenadas de los centros en la RAM de salida",
+         "RAM[J, R] = X[C[J], R]; final = 1", "2·k·D = 64"],
+        ["**Total**", "", "", "Un centro en cada nube, con una sola ronda de medoides", "**T = 13 473**"],
+    ], [3.6, 2.9, 7.4, 5.4, 3.6], tam=10)
+
+    G0 = list(range(k)) + [min(range(k), key=lambda h: (man(X, i, h), h)) for i in range(k, m)]
+    suma = " + ".join(str(abs(a - b)) for a, b in zip(X[4], X[0]))
+    parrafo("**Paso 3.** Las semillas son los cuatro primeros datos, uno de cada nube. La distancia es la suma de "
+            "las diferencias absolutas de las 8 coordenadas; por ejemplo, d(X[4], X[0]) = {} = {}. Cada dato queda "
+            "en el grupo del centro más cercano:".format(suma, man(X, 4, 0)), justificar=True, seguir=True)
+    filas = []
+    for i in list(range(8)) + [None, m - 1]:
+        if i is None:
+            filas.append(["…"] * 7)
+        elif i < k:
+            filas.append(["X[{}]".format(i), _coords(X[i])] + ["—"] * k + ["{} (semilla)".format(i)])
+        else:
+            filas.append(["X[{}]".format(i), _coords(X[i])] + [str(man(X, i, c)) for c in range(k)] + [str(G0[i])])
+    tabla(["Dato", "Coordenadas R = 1 … 8", "d a X[0]", "d a X[1]", "d a X[2]", "d a X[3]", "G[I]"], filas,
+          [1.8, 9.0, 2.2, 2.2, 2.2, 2.2, 2.8], tam=10)
+
+    miembros = [p for p in range(m) if G0[p] == 0]
+    costos = [sum(man(X, p, q) for q in miembros) for p in miembros]
+    assert len(CICLOS_CANDIDATO) == len(miembros) and 66 + sum(CICLOS_CANDIDATO) + 1 == 2041
+    assert min(costos) == costos[1] == 269 and costos.count(269) == 3
+    parrafo("**Paso 4.** En cada grupo se arma la lista L de sus 16 miembros y se calcula el costo de cada "
+            "candidato L[U]: la suma de sus distancias a los miembros del grupo. Para el grupo 0, "
+            "L = 0, 4, 8, …, 60:", justificar=True, seguir=True)
+    tabla(["Candidato"] + ["X[{}]".format(p) for p in miembros],
+          [["Costo"] + costos, ["Ciclos"] + CICLOS_CANDIDATO], [2.5] + [1.27] * 16, tam=9)
+    parrafo("Gana X[4] con 269. X[32] y X[60] también suman 269, pero un empate solo lo gana el centro anterior "
+            "C[J], así que no cambian el ganador. X[0] y X[4] se calculan completos (16 × 8 = 128 términos, 131 "
+            "ciclos); los demás se podan cuando el costo parcial llega a 269, por eso el grupo tarda 2041 ciclos y "
+            "no 2163. Los otros tres grupos son la misma nube corrida 250 unidades: dan los mismos costos y ganan "
+            "X[5], X[6] y X[7]. Como los centros cambiaron, CAMBIO = 1 y se vuelve a asignar.", justificar=True)
+
+    parrafo("**Paso 5.** Con los centros nuevos cada dato sigue en su nube; por ejemplo, d(X[0], X[4]) = {} y "
+            "d(X[0], X[5]) = {}. Ningún G[I] cambia, CAMBIO = 0 y el procesador pasa a la salida sin otra ronda "
+            "de medoides.".format(man(X, 0, 4), man(X, 0, 5)), justificar=True)
+
+    parrafo("**Paso 6 y resultado.** Los 32 valores se escriben en la RAM de salida, en la dirección "
+            "{J, R} = 16·J + R:", justificar=True, seguir=True)
+    tabla(["Grupo J", "Centro C[J]", "Direcciones", "RAM[J, R], R = 1 … 8"],
+          [[str(j), "X[{}]".format(c), "{:X}1h … {:X}8h".format(j, j), _coords(X[c])] for j, c in enumerate(C)],
+          [2.6, 3.2, 3.8, 11.0], tam=10)
+    parrafo("Por ejemplo, la dirección 01h guarda {}, que es {} en complemento a dos. Al terminar, final = 1 y "
+            "T = 13 473 ciclos, 0,27 ms a 50 MHz. El 61 % de ese tiempo se va en los medoides, el 31 % en las dos "
+            "asignaciones y el 8 % en leer la ROM; sin la poda serían 13 961 ciclos. La prueba en la tarjeta "
+            "muestra este resultado en la LCD.".format(format(X[4][0] & 0x3FF, "010b"), _num(X[4][0])),
+            justificar=True)
+
+
 def resultados():
     seccion("Resultados en ISE", nueva_pagina=True)
     subseccion("Caja negra del procesador (top_kmedoides)", N_RESULTADOS)
@@ -943,36 +1061,7 @@ def resultados():
          "El banco C tiene lectura asíncrona y queda en RAM distribuida; es lo buscado porque es pequeño."],
     ], [8.2, 14.0], tam=10)
 
-    subseccion("Simulaciones – banco de prueba", N_RESULTADOS)
-    espacio("Captura de ISim con tb_kmedoides, caso «tablero», de 0 a 5 µs: clk, rst, inicio, leer_rom, "
-            "hab_ram, we_ram, dir_ram, datos_ram, final y t_ciclos.", alto=9.5, ancho=22.0)
-    parrafo("En la figura se aprecia el funcionamiento del procesador con el caso «tablero»: los datos (0,0), "
-            "(2,0), (4,0), (5,0) y (6,0), con k = 2. El banco de prueba activa inicio durante un ciclo de reloj, "
-            "de los 90 ns a los 110 ns; en ese flanco leer_rom y hab_ram pasan a uno y empieza el conteo. La "
-            "carga de la ROM termina a los 570 ns (leer_rom = 0); después vienen la asignación y los medoides, y "
-            "entre los 4,45 µs y los 4,57 µs se escriben los cuatro valores de la RAM de salida (we_ram = 1, "
-            "dir_ram = 01h, 02h, 11h y 12h, datos 0, 0, 5 y 0). A los 4,59 µs hab_ram baja, final pasa a uno y "
-            "t_ciclos queda en 224, es decir, 4,48 µs a 50 MHz.")
-    parrafo("El resultado coincide con la prueba de escritorio del algoritmo:", seguir=True)
-    tabla(["Paso", "Centros", "Grupos G", "Detalle"], [
-        ["Semillas", "(0,0), (2,0)", "0, 1, –, –, –", "Los primeros k datos"],
-        ["Asignación", "", "0, 1, 1, 1, 1", "(4,0), (5,0) y (6,0) quedan más cerca de (2,0)"],
-        ["Medoides 1", "(0,0), (4,0)", "", "Grupo 1: costos 9, 5, 5 y 7; gana (4,0), (5,0) solo empata"],
-        ["Reasignación 1", "", "0, 0, 1, 1, 1", "(2,0) empata y queda en el grupo 0"],
-        ["Medoides 2", "(0,0), (5,0)", "", "Grupo 1 = {(4,0), (5,0), (6,0)}: costos 3, 2 y 3"],
-        ["Reasignación 2", "", "0, 0, 1, 1, 1", "Sin cambios: escribe la salida"],
-    ], [3.6, 3.4, 3.4, 11.0])
-    parrafo("Además se simularon 53 casos (los del documento, casos de borde y 40 aleatorios) y 300 casos de "
-            "estrés; todos dieron los centros del modelo de referencia en Python (modelo/kmedoides_ref.py). La "
-            "tabla muestra el tiempo de algunos:", seguir=True)
-    tabla(["Caso", "m", "D", "k", "T (ciclos)", "Tiempo a 50 MHz"], [
-        ["tablero", "5", "2", "2", "224", "4,5 µs"],
-        ["separados (ROM de la tarjeta)", "64", "8", "4", "13 473", "0,27 ms"],
-        ["dispersos", "64", "10", "6", "46 985", "0,94 ms"],
-        ["d10_k15", "40", "10", "15", "22 612", "0,45 ms"],
-        ["grande_agrupado", "1024", "4", "8", "1 162 226", "23 ms"],
-        ["grande_aleatorio", "1024", "10", "15", "1 929 818", "39 ms"],
-    ], [6.4, 1.6, 1.6, 1.6, 3.4, 3.8])
+    ejemplo_rom()
 
     subseccion("Prueba en la tarjeta", N_RESULTADOS)
     parrafo("Con la ROM «separados», al presionar BTN_NORTH el procesador termina en 13 473 ciclos (0,27 ms) y "
@@ -995,9 +1084,10 @@ def conclusiones():
         "La lectura síncrona de las memorias fue necesaria para usar los bloques RAMB16: la RAM X tiene 163 840 "
         "bits y en LUT no cabría en la FPGA. El costo es un ciclo de espera en cada lectura, que se cubre con "
         "lecturas anticipadas y una tubería de dos etapas en la distancia.",
-        "El tiempo de cálculo depende del número de rondas y del tamaño de los grupos: 224 ciclos para el caso "
-        "«tablero», 13 473 (0,27 ms) para la ROM de la tarjeta y 1 929 818 (39 ms) para 1024 datos de 10 "
-        "dimensiones con 15 centros. La poda reduce el costo del medoide sin cambiar el resultado.",
+        "En el ejemplo de la ROM de la tarjeta el procesador encontró un centro en cada nube con una sola ronda "
+        "de medoides, en 13 473 ciclos (0,27 ms). El 61 % del tiempo se va en los medoides, porque cada "
+        "candidato suma 128 diferencias; la poda corta 14 de los 16 candidatos de cada grupo y ahorra 488 "
+        "ciclos sin cambiar el resultado.",
         "La caja gris y las ROM de la unidad de control muestran que el ASM basta para conocer las señales de "
         "estado y el tamaño del registro de estado y de la ROM de entrada, pero no la palabra de control, que "
         "solo aparece al sintetizar la descripción de alto nivel. El reporte de ISE confirmó la FSM de 17 "
