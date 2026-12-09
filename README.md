@@ -7,7 +7,8 @@ elegido con los interruptores y el número de ciclos.
 
 * Tarjeta: **Spartan-3A/3AN Starter Kit** (la del laboratorio: XC3S700AN-FGG484, velocidad −5, 50 MHz), ver `ug334 (2).pdf`.
 * Herramienta: ISE (XST). Simulación: ISim o GHDL.
-* Límites: 2 ≤ D ≤ 10 dimensiones, 2 ≤ k ≤ 15 grupos, k < m ≤ 1024 puntos, coordenadas de
+* Límites: 2 ≤ D ≤ 10 dimensiones, 2 ≤ k ≤ 15 grupos, k < m ≤ 127 puntos (7 bits en la cabecera; las memorias
+  están dimensionadas para los 1024 del enunciado), coordenadas de
   10 bits en complemento a 2.
 * 5 memorias RAM bipuerto (máximo 10) y 5 sumadores/restadores (máximo 5).
 * Solo `std_logic` y `std_logic_vector`; sin variables, constantes, genéricos, `unsigned` ni
@@ -45,12 +46,12 @@ fotos de la tarjeta, es [`docs/informe_final.docx`](docs/informe_final.docx) (se
 
 ## Formato de la ROM y de la RAM de salida
 
-* ROM, palabra 0 (18 bits): `[17:14] = k`, `[13:10] = D`, `[9:0] = m` (m = 1024 se escribe 0).
+* ROM, palabra 0 (15 bits), formato del profesor: `[14:11] = k` (4 bits), `[10:7] = D` (4 bits),
+  `[6:0] = m` (7 bits), valores literales.
 * ROM, palabras 1 … m·D: coordenadas en `[9:0]`, punto por punto.
 * RAM de salida: la coordenada r (1 … D) del centro j (0 … k−1) queda en la posición `{j, r}` = 16·j + r.
 
-El formato de la cabecera es un supuesto (la guía no dice dónde va D ni cómo cabe m = 1024);
-si el del profesor es otro, solo cambia el estado `s_cab2`.
+La cabecera solo se lee en el estado `s_cab2` de `vhdl/kmedoides.vhd`.
 
 ## Uso en la tarjeta
 
@@ -72,8 +73,8 @@ combinacional, 300 de estrés y la prueba del sistema con la LCD.
 | tablero | 5 | 2 | 2 | 224 |
 | separados | 64 | 8 | 4 | 13 473 |
 | dispersos | 64 | 10 | 6 | 46 985 |
-| grande_agrupado | 1024 | 4 | 8 | 1 162 226 |
-| grande_aleatorio | 1024 | 10 | 15 | 1 929 818 |
+| grande_agrupado | 127 | 4 | 8 | 33 893 |
+| grande_aleatorio | 127 | 10 | 15 | 67 263 |
 
 Recursos en ISE 14.7 (sistema completo, XC3S700AN-FGG484 −5, después de MAP y PAR):
 

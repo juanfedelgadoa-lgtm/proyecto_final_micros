@@ -1,12 +1,12 @@
 """Genera los casos de simulación en sim/casos/.
 
 Para cada caso escribe:
-  <nombre>.rom  contenido de la ROM (una palabra de 18 bits por línea, en binario)
+  <nombre>.rom  contenido de la ROM (una palabra de 15 bits por línea, en binario)
   <nombre>.esp  "k D m" y luego los k centros esperados (D enteros por línea)
 y la lista sim/casos/lista.txt que recorre simular.sh.
 
 Uso:  python3 modelo/generar_casos.py [--rapido]
-      --rapido omite los dos juegos de 1024 puntos.
+      --rapido omite los dos juegos de 127 puntos (grande_*).
 """
 import os
 import sys

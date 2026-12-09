@@ -27,7 +27,7 @@ En cada punto, **Mostrar** dice qué se pone en pantalla y **Decir** es el texto
 
 **Decir:**
 
-> Nuestro proyecto es un microprocesador dedicado que agrupa datos con el algoritmo K-medoides. Los datos están en una ROM: hasta 1024 datos, de 2 a 10 dimensiones, y se pueden pedir de 2 a 15 grupos. El procesador encuentra el centro de cada grupo, lo escribe en una RAM de salida, y la LCD de la tarjeta muestra esos centros y el número de ciclos de reloj que tardó.
+> Nuestro proyecto es un microprocesador dedicado que agrupa datos con el algoritmo K-medoides. Los datos están en una ROM: de 2 a 10 dimensiones, de 2 a 15 grupos y, con la cabecera de 7 bits, hasta 127 datos. El procesador encuentra el centro de cada grupo, lo escribe en una RAM de salida, y la LCD de la tarjeta muestra esos centros y el número de ciclos de reloj que tardó.
 >
 > Lo hicimos en VHDL, modelado como una carta ASM en alto nivel, para la Spartan-3A/3AN Starter Kit, con la FPGA XC3S700AN y el reloj de 50 MHz.
 >
@@ -82,9 +82,9 @@ Para explicarlo a mano sirve el caso de 5 puntos sobre una línea: (0,0), (2,0),
 
 > Hacia afuera, el sistema usa el reloj de 50 MHz, tres botones y cuatro switches. BTN_SOUTH es el reset, BTN_NORTH inicia el cálculo, los switches SW3 a SW0 eligen qué centro se muestra y BTN_EAST pasa a la coordenada siguiente. Las salidas son la LCD y los LED: LED0 se enciende al terminar y LED7 a LED4 muestran el k que se leyó de la ROM.
 >
-> Los datos no entran por switches: están en la ROM, como pide el enunciado. La ROM tiene la dirección `x` y el dato `y`, con los nombres que pidió el profesor. La palabra 0 es la cabecera: k en los bits 17 a 14, D en los bits 13 a 10 y m en los bits 9 a 0. Desde la dirección 1 vienen las coordenadas, dato por dato, en complemento a dos de 10 bits.
+> Los datos no entran por switches: están en la ROM, como pide el enunciado. La ROM tiene la dirección `x` y el dato `y`, con los nombres que pidió el profesor. La palabra 0 es la cabecera, con el formato que definió el profesor: 4 bits para k (bits 14 a 11), 4 para D (bits 10 a 7) y 7 para m (bits 6 a 0). Desde la dirección 1 vienen las coordenadas, dato por dato, en complemento a dos de 10 bits.
 >
-> La guía da 4 bits para k y 7 bits para el número de datos. Con 7 bits solo se llega a 127 datos y el proyecto pide hasta 1024; además no dice dónde va la dimensión D. Por eso usamos una cabecera de 18 bits. Si el formato real es otro, solo hay que cambiar un estado de la carta, el S2.
+> Con 7 bits la ROM trae como mucho 127 datos. Las memorias quedaron dimensionadas para los 1024 datos que da el enunciado, así que ese límite no las afecta. La cabecera solo se lee en un estado de la carta, el S2.
 >
 > El procesador tiene las señales que pide la guía. `leer_rom` empieza en 0 y, en el ciclo en que sube, empieza a contar T. `hab_ram` es el habilitador general de la RAM de salida: vale 1 mientras se calcula y, cuando baja, T se congela. La RAM de salida tiene un solo bus de datos de entrada y salida, `datos_ram`, y un bus de direcciones, `dir_ram`. Cada posición guarda una coordenada de un centro en la dirección {j, r}: el número del centro en los 4 bits altos y la coordenada en los 4 bajos.
 
@@ -317,7 +317,7 @@ when s_cerf =>                 -- S6: G[I] <- GAN ; I <- I + 1
 > - Plantear el ASM en alto nivel nos dejó pasar del pseudoalgoritmo al VHDL casi línea por línea.
 > - Escribir cada operación una sola vez como señal es lo que dejó la síntesis en 5 sumadores/restadores.
 > - La lectura síncrona fue necesaria para usar los bloques de RAM de la FPGA; el ciclo de espera lo cubrimos con la tubería y las lecturas anticipadas.
-> - El diseño ocupa el 7,6 % de la FPGA y cumple 50 MHz. El peor caso que probamos, 1024 datos de 10 dimensiones con 15 centros, tarda 39 ms, muy por debajo de los 2 s que mencionó el profesor.
+> - El diseño ocupa el 7,6 % de la FPGA y cumple 50 MHz. El peor caso que probamos con la cabecera de 7 bits, 127 datos de 10 dimensiones con 15 centros, tarda 67 263 ciclos (1,35 ms), muy por debajo de los 2 s que mencionó el profesor.
 
 ---
 
@@ -334,7 +334,7 @@ when s_cerf =>                 -- S6: G[I] <- GAN ; I <- I + 1
 9. **¿Qué es la poda? ¿Cambia el resultado?** Un candidato se descarta cuando su costo parcial ya no es menor que el mejor. Las distancias nunca son negativas, así que sumar más términos solo lo haría crecer. El resultado no cambia.
 10. **¿Por qué la poda se guarda en un registro?** Para no alargar el camino RAM → resta → suma → comparador dentro del mismo ciclo y así cumplir los 50 MHz. Cuesta como mucho un ciclo por candidato.
 11. **¿Por qué T tiene 27 bits?** Una fase de medoides en el peor caso toma del orden de 10⁷ ciclos. Con 27 bits se cuenta hasta 134 millones de ciclos (2,68 s), que caben en los 9 dígitos de la LCD.
-12. **¿Por qué la cabecera es de 18 bits si la guía dice 4 + 7?** Con 7 bits no se llega a 1024 datos y la guía no dice dónde va D. Si el formato es otro, se cambia el estado `s_cab2` (líneas 247–257).
+12. **¿Por qué las memorias son para 1024 datos si la cabecera solo deja 127?** Porque el enunciado pide hasta 1024 datos, y así lo diseñamos desde el principio. La cabecera solo se lee en el estado `s_cab2` (líneas 247–257); si se quisiera aprovechar el límite de 127 se podrían achicar X, G, L y varios registros.
 13. **¿Qué pasa si les doy mi ROM?** Se reemplaza `rom_datos.vhd` (o se genera con `python3 modelo/generar_rom_vhdl.py --csv datos.csv`), se sintetiza y se programa la tarjeta. Los botones y los switches funcionan igual; solo cambian cuántos centros hay, cuántas coordenadas tiene cada uno, los valores y T.
 14. **¿Por qué la RAM de salida tiene 256 posiciones si la guía dice k posiciones?** Cada posición guarda una coordenada de 10 bits, con la misma codificación de la ROM. Un centro tiene hasta 10 coordenadas, así que el centro j ocupa las posiciones {j, 1} a {j, D}.
 15. **¿Por qué no usaron un divisor de reloj?** T cuenta ciclos de 50 MHz y el procesador debe ir lo más rápido posible. Los tiempos lentos de la LCD salen de contadores que funcionan como habilitadores. Un reloj generado con lógica crearía otro dominio de reloj, que en una FPGA no es recomendable.
@@ -346,7 +346,7 @@ when s_cerf =>                 -- S6: G[I] <- GAN ; I <- I + 1
 
 ## Lista para el día de la sustentación
 
-- [ ] Preguntar al profesor el formato de la cabecera de su ROM antes de la revisión.
+- [ ] Confirmar con el profesor que k va en los bits altos de la cabecera, que los valores son literales y el ancho de palabra de su ROM.
 - [ ] Tarjeta programada y probada con la ROM «separados».
 - [ ] ISE abierto con los reportes de síntesis, Map y Place & Route.
 - [ ] Saber dónde está cada parte del código (punto 3.1 y tablas de 2.6).

@@ -37,9 +37,9 @@ PSEUDO = [
         (0, "HAB = 0"),
         (0, "SI INICIO = 1"),
         (0, "[T = 0"),
-        (0, "K = ROM[0](17:14)"),
-        (0, "D = ROM[0](13:10)"),
-        (0, "M = ROM[0](9:0)"),
+        (0, "K = ROM[0](14:11)"),
+        (0, "D = ROM[0](10:7)"),
+        (0, "M = ROM[0](6:0)"),
         (0, "DIR = 1"),
         (0, "I = 0"),
         (0, "MIENTRAS I < M"),
@@ -162,7 +162,7 @@ CARTA = [
     ("d0", D, ["INICIO"]),
     ("c0", C, ["T ← 0 ; DIR ← 0"]),
     ("S1", E, ["S1", "LEER_ROM = 1", "ESPERA ROM[0]"]),
-    ("S2", E, ["S2", "K ← ROM[0](17:14) ; D ← ROM[0](13:10)", "M ← ROM[0](9:0)",
+    ("S2", E, ["S2", "K ← ROM[0](14:11) ; D ← ROM[0](10:7)", "M ← ROM[0](6:0)",
                "DIR ← 1 ; I ← 0 ; R ← 1"]),
     ("S3", E, ["S3", "LEER_ROM = 1", "ESPERA ROM[DIR]"]),
     ("d3", D, ["I = M"]),
@@ -402,7 +402,7 @@ def fig_caja_negra():
     izq = [("clk", 80, False, "reloj de 50 MHz"),
            ("rst", 112, False, "reinicio asíncrono"),
            ("inicio", 144, False, "pulso de inicio"),
-           ("y(17:0)", 208, True, "palabra de la ROM")]
+           ("y(14:0)", 208, True, "palabra de la ROM")]
     der = [("x(13:0)", 80, True, "dirección de la ROM", "s"),
            ("leer_rom", 112, False, "lectura de la ROM", "s"),
            ("dir_ram(7:0)", 176, True, "dirección {j, r} de la RAM", "s"),
@@ -518,7 +518,7 @@ def fig_caja_gris():
     acc = bloque(f, c3, 720, w, 60, "acc (24 bits)", AZUL, ["acumulador"])
 
     f.flecha([(c1, 180), (110, 180)], u2, rom, grueso=2, tam=11)
-    f.flecha([(80, 210), (80, 405), (c1, 405)], rom, kdm, "y(17:0)", (108, 395), grueso=2, tam=11)
+    f.flecha([(80, 210), (80, 405), (c1, 405)], rom, kdm, "y(14:0)", (108, 395), grueso=2, tam=11)
     f.flecha([(30, 210), (30, 470), (350, 470), (350, 505), (c2, 505)], rom, ramx, "y(9:0)", (190, 460), grueso=2, tam=11)
     f.flecha([(c2, 180), (355, 180), (355, 405), (c2, 405)], u3, mux, grueso=2, tam=11)
     f.flecha([(c2, 180), (355, 180), (355, 290), (c1 + w, 290)], u3, ramg, grueso=2, tam=11)
@@ -577,7 +577,7 @@ def fig_rom_formato():
     x0, w1, w2, w3, fila = 420, 70, 70, 120, 26
     wt = w1 + w2 + w3
     y0 = 40
-    for xc, wc, t in ((x0, w1, "17 : 14"), (x0 + w1, w2, "13 : 10"), (x0 + w1 + w2, w3, "9 : 0")):
+    for xc, wc, t in ((x0, w1, "14 : 11"), (x0 + w1, w2, "10 : 7"), (x0 + w1 + w2, w3, "6 : 0")):
         f.texto(xc + wc / 2, y0 - 22, t, 10, 18, alinear="center", color=GRIS_TEXTO)
     for xc, wc, t in ((x0, w1, "k = 2"), (x0 + w1, w2, "D = 2"), (x0 + w1 + w2, w3, "m = 5")):
         f.caja(xc, y0, wc, fila, html.escape(t), caja_color(NARANJA, 12, borde=1.5))
@@ -618,9 +618,9 @@ def fig_uc_cd():
     f.texto(515, 160, "palabra de control (XX bits)", 11, 18, alinear="center")
     f.flecha([(620, 260), (410, 260)], cd, uc, grueso=3)
     f.texto(515, 266, "señales de estado (15 bits)", 11, 18, alinear="center")
-    ent = f.caja(630, 20, 100, 40, html_lineas([("y(17:0)", True)]), caja_color(GRIS, 12, borde=1.5))
+    ent = f.caja(630, 20, 100, 40, html_lineas([("y(14:0)", True)]), caja_color(GRIS, 12, borde=1.5))
     f.flecha([(680, 60), (680, 120)], ent, cd, grueso=2)
-    f.texto(693, 78, "/18", 11, 18)
+    f.texto(693, 78, "/15", 11, 18)
     rel = f.caja(750, 20, 100, 40, html_lineas([("clk, rst", True)]), caja_color(GRIS, 12, borde=1.5))
     f.flecha([(800, 60), (800, 120)], rel, cd)
     for k, (n, bits) in enumerate((("x(13:0)", "14"), ("dir_ram(7:0)", "8"), ("datos_ram(9:0)", "10"),

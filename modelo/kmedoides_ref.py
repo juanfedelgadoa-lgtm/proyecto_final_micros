@@ -16,8 +16,9 @@ Implementa el algoritmo de la guía con las reglas de desempate del diseño:
 
 También define el formato de la ROM usado por el hardware:
 
-  palabra 0 (cabecera, 18 bits): [17:14] = k, [13:10] = D, [9:0] = m
-                                 (valores literales; m = 1024 se escribe 0)
+  palabra 0 (cabecera, 15 bits): [14:11] = k, [10:7] = D, [6:0] = m
+                                 (valores literales: 4 bits de clusters, 4 de
+                                 coordenadas y 7 de elementos, así m <= 127)
   palabras 1..m*D (datos)      : [9:0]  = coordenada en complemento a 2,
                                  punto por punto, coordenada por coordenada.
 """
@@ -29,7 +30,8 @@ from typing import List, Sequence, Tuple
 
 Punto = Tuple[int, ...]
 
-ANCHO_ROM = 18
+ANCHO_ROM = 15
+MAX_M = 127          # 7 bits de elementos en la cabecera
 
 
 # --------------------------------------------------------------------------- algoritmo
@@ -81,7 +83,7 @@ def validar(X: Sequence[Punto], k: int) -> None:
     m = len(X)
     D = len(X[0])
     assert 2 <= k <= 15, "k debe estar entre 2 y 15"
-    assert k < m <= 1024, "se requiere k < m <= 1024"
+    assert k < m <= MAX_M, "se requiere k < m <= 127 (7 bits en la cabecera)"
     assert 2 <= D <= 10, "D debe estar entre 2 y 10"
     for p in X:
         assert len(p) == D
@@ -101,7 +103,7 @@ def de_c2(u: int, bits: int = 10) -> int:
 def codificar_rom(X: Sequence[Punto], k: int) -> List[int]:
     validar(X, k)
     m, D = len(X), len(X[0])
-    cab = (k << 14) | (D << 10) | (m % 1024)
+    cab = (k << 11) | (D << 7) | m
     palabras = [cab]
     for p in X:
         palabras.extend(a_c2(v) for v in p)
@@ -124,7 +126,7 @@ def escribir_caso(nombre: str, X: Sequence[Punto], k: int, carpeta: str):
 
 # --------------------------------------------------------------------------- juegos de datos
 def juegos_documento():
-    """Los cuatro juegos de la p. 49 del documento v2.0 más dos de 1024 puntos."""
+    """Los cuatro juegos de la p. 49 del documento v2.0 más dos de 127 puntos (el máximo)."""
     js = {}
     js["tablero"] = ([(0, 0), (2, 0), (4, 0), (5, 0), (6, 0)], 2)
     js["identicos"] = ([(7, -3, 7, -3)] * 32, 4)
@@ -134,11 +136,11 @@ def juegos_documento():
     js["dispersos"] = ([tuple(rnd.randrange(-512, 512) for _ in range(10)) for _ in range(64)], 6)
     rnd = random.Random(5)
     js["grande_aleatorio"] = ([tuple(rnd.randrange(-512, 512) for _ in range(10))
-                               for _ in range(1024)], 15)
+                               for _ in range(MAX_M)], 15)
     rnd = random.Random(7)
     centros = [tuple(rnd.randrange(-400, 400) for _ in range(4)) for _ in range(8)]
     js["grande_agrupado"] = ([tuple(c + rnd.randrange(-30, 31) for c in centros[rnd.randrange(8)])
-                              for _ in range(1024)], 8)
+                              for _ in range(MAX_M)], 8)
     return js
 
 

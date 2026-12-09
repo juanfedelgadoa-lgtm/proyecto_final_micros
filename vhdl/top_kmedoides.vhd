@@ -34,7 +34,7 @@ architecture estructural of top_kmedoides is
   signal rst, inicio, siguiente : std_logic;
   signal pulsos           : std_logic_vector(1 downto 0);
   signal x                : std_logic_vector(13 downto 0);
-  signal y                : std_logic_vector(17 downto 0);
+  signal y                : std_logic_vector(14 downto 0);
   signal leer_rom, hab_ram, we_ram, final : std_logic;
   signal dir_p, dir_v, dir : std_logic_vector(7 downto 0);
   signal datos_ram        : std_logic_vector(9 downto 0);
@@ -52,7 +52,7 @@ architecture estructural of top_kmedoides is
     port (clk  : in  std_logic;
           leer : in  std_logic;
           x    : in  std_logic_vector(13 downto 0);
-          y    : out std_logic_vector(17 downto 0));
+          y    : out std_logic_vector(14 downto 0));
   end component;
 
   component kmedoides
@@ -61,7 +61,7 @@ architecture estructural of top_kmedoides is
           inicio    : in    std_logic;
           x         : out   std_logic_vector(13 downto 0);
           leer_rom  : out   std_logic;
-          y         : in    std_logic_vector(17 downto 0);
+          y         : in    std_logic_vector(14 downto 0);
           dir_ram   : out   std_logic_vector(7 downto 0);
           hab_ram   : out   std_logic;
           we_ram    : out   std_logic;

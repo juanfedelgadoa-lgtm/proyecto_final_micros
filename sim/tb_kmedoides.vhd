@@ -30,12 +30,12 @@ architecture tb of tb_kmedoides is
 
   constant PER : time := 20 ns;
 
-  type t_rom is array (0 to 16383) of std_logic_vector(17 downto 0);
+  type t_rom is array (0 to 16383) of std_logic_vector(14 downto 0);
 
   impure function cargar (nombre : string) return t_rom is
     file f       : text open read_mode is nombre;
     variable l   : line;
-    variable w   : bit_vector(17 downto 0);
+    variable w   : bit_vector(14 downto 0);
     variable mem : t_rom := (others => (others => '0'));
     variable i   : natural := 0;
   begin
@@ -54,7 +54,7 @@ architecture tb of tb_kmedoides is
   signal fin_sim          : boolean := false;
   signal x                : std_logic_vector(13 downto 0);
   signal leer_rom         : std_logic;
-  signal y, y_s           : std_logic_vector(17 downto 0) := (others => '0');
+  signal y, y_s           : std_logic_vector(14 downto 0) := (others => '0');
   signal dir_p, dir_tb, dir : std_logic_vector(7 downto 0) := (others => '0');
   signal hab_ram, we_ram  : std_logic;
   signal datos_ram        : std_logic_vector(9 downto 0);

@@ -21,7 +21,7 @@ Como se aprecia en la Figura 1, el pseudoalgoritmo tiene siete bloques:
 1. El **rectángulo rosa** es el procedimiento previo al cálculo. Se inicializan
    `FINAL` y `HAB` en 0 y, cuando `INICIO = 1`, se pone el contador de tiempo
    `T` en 0, se leen de la posición 0 de la ROM el número de grupos `K`, las
-   dimensiones `D` y el número de datos `M` (`M = 0` en la ROM significa 1024),
+   dimensiones `D` y el número de datos `M` (4, 4 y 7 bits de la cabecera),
    y se copian las `M·D` coordenadas a la memoria `X`. Los primeros `K` puntos
    son los centros iniciales: `C[I] = I` y `G[I] = I` (pasos 1 y 2 de la guía).
 2. El **rectángulo rojo** asigna cada punto al grupo más cercano. La primera

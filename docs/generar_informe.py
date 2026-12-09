@@ -304,7 +304,7 @@ def portada():
 
     seccion("Descripción")
     parrafo("El proyecto pide diseñar un microprocesador dedicado que agrupe ~m~ datos de 2 a 10 dimensiones "
-            "(~D~) en ~k~ grupos, de 2 a 15 y con ~k~ < ~m~ ≤ 1024, con el algoritmo K-medoides, y que muestre "
+            "(~D~) en ~k~ grupos, de 2 a 15 y con ~k~ < ~m~, con el algoritmo K-medoides, y que muestre "
             "los centros en la LCD de la tarjeta Spartan-3A/3AN Starter Kit. Los primeros ~k~ datos son los "
             "centros iniciales y cada dato se asigna al centro más cercano con la distancia Manhattan:")
     parrafo("d(x(i), c(j)) = Σ | x(i,r) − c(j,r) | ,   con r = 1 … D", centrar=True)
@@ -327,13 +327,14 @@ def planteamiento():
     parrafo("Las entradas son el reloj de 50 MHz (CLK_50MHZ), el reinicio (BTN_SOUTH), el botón de inicio "
             "(BTN_NORTH), el botón BTN_EAST, que pasa a la coordenada siguiente en la LCD, y los cuatro switches "
             "SW3..SW0, que eligen el centro que se muestra. Los datos no entran por switches porque están "
-            "guardados en la ROM, como pide el enunciado. La palabra 0h de la ROM tiene 18 bits: ~k~ en los bits "
-            "17 a 14, ~D~ en los bits 13 a 10 y ~m~ en los bits 9 a 0 (~m~ = 1024 se escribe 0); desde la 1h "
-            "están las coordenadas, dato a dato, tal como se muestra en el ejemplo", seguir=True)
+            "guardados en la ROM, como pide el enunciado. La palabra 0h de la ROM es la cabecera, con el formato "
+            "que definió el profesor: 4 bits para el número de centros ~k~ (bits 14 a 11), 4 para la dimensión "
+            "~D~ (bits 10 a 7) y 7 para el número de datos ~m~ (bits 6 a 0), 15 bits en total. Desde la 1h están "
+            "las coordenadas, dato a dato, en los bits 9 a 0, tal como se muestra en el ejemplo", seguir=True)
     figura("rom_formato.png", ancho=16.5)
-    parrafo("La guía da 4 bits para el número de centros y 7 bits para el número de datos, que no alcanzan para "
-            "~m~ = 1024 ni dicen dónde va ~D~; por eso se tomó esta cabecera. Si el formato es otro, solo cambia "
-            "el estado S2 del ASM.")
+    parrafo("Con 7 bits la cabecera puede traer hasta ~m~ = 127 datos. Las memorias del procesador se "
+            "dimensionaron para los 1024 datos que da el enunciado, así que ese límite no las afecta; la cabecera "
+            "solo se lee en el estado S2 del ASM.")
     parrafo("Las salidas son la LCD (LCD_E, LCD_RS, LCD_RW y el bus LCD_DB de 8 bits), que muestra en la línea 1 "
             "el centro y la coordenada elegidos, por ejemplo C00 x01 = -399, y en la línea 2 el número de ciclos, "
             "por ejemplo T=000013473; y los LED: LED0 (final), LED1 (hab_ram, el conteo está activo), LED2 "
@@ -364,10 +365,11 @@ def planteamiento():
         ["rst", "E", "1", "Reset: lleva la carta al estado S0", "Un bit, asíncrono"],
         ["inicio", "E", "1", "Inicia el proceso", "Un pulso de un ciclo que entrega el antirrebote"],
         ["x", "S", "14", "Puerto de dirección de la ROM, con el nombre que se le dio en clase",
-         "La última coordenada está en la dirección m·D = 1024 · 10 = 10 240, y 2¹³ = 8192 < 10 240 < 2¹⁴"],
+         "Se dimensionó para los 1024 datos del enunciado: la última coordenada quedaría en m·D = 1024 · 10 = "
+         "10 240, y 2¹³ = 8192 < 10 240 < 2¹⁴. Con la cabecera de 7 bits la última está en 127 · 10 = 1270"],
         ["leer_rom", "S", "1", "Habilitador de lectura de la ROM que pide la guía", "Un bit"],
-        ["y", "E", "18", "Puerto de dato de la ROM, con el nombre que se le dio en clase",
-         "La cabecera necesita k (4) + D (4) + m (10) = 18 bits; las coordenadas usan los bits 9 a 0"],
+        ["y", "E", "15", "Puerto de dato de la ROM, con el nombre que se le dio en clase",
+         "La cabecera del profesor tiene k (4) + D (4) + m (7) = 15 bits; las coordenadas usan los bits 9 a 0"],
         ["dir_ram", "S", "8", "Dirección de la RAM de salida", "{j (4), r (4)}: j llega a 14 y r a 10"],
         ["hab_ram", "S", "1", "Habilitador general de la RAM de salida que pide la guía", "Un bit"],
         ["we_ram", "S", "1", "Escritura de la RAM (write enable)", "Un bit"],
@@ -421,7 +423,8 @@ def analisis_algoritmo():
         ["U5", "acc + |dif|", "24 + 1", "Acumula distancias y costos",
          "El ancho de acc; el bit de más a la derecha mete el signo de dif como acarreo de entrada"],
     ], [2.0, 3.3, 1.5, 6.8, 9.2], tam=10)
-    parrafo("Las memorias tienen el siguiente tamaño:", seguir=True)
+    parrafo("Las memorias se dimensionaron para el máximo del enunciado, ~m~ = 1024 datos (la cabecera de 7 bits "
+            "solo deja escribir hasta 127, así que sobra capacidad). Tienen el siguiente tamaño:", seguir=True)
     tabla(["Memoria", "Tamaño", "Dirección", "Contenido", "Por qué ese tamaño"], [
         ["X (ram_x)", "16 384 × 10", "{i (10), r (4)}", "Coordenada r del dato i",
          "1024 datos × 16 posiciones (r de 4 bits; solo se usan 1 a 10) y 10 bits por coordenada. Con la "
@@ -439,8 +442,9 @@ def analisis_algoritmo():
         ["RAM de salida (ram_salida)", "256 × 10", "{j (4), r (4)}", "Coordenada r del centro j",
          "La dirección de 8 bits junta j y r (se usan hasta 15 × 10 = 150 posiciones). Cada palabra es una "
          "coordenada de 10 bits en complemento a 2, la codificación de la ROM, como pide la guía"],
-        ["ROM de prueba (rom_datos)", "1024 × 18", "x(9:0)", "Cabecera y coordenadas",
-         "El juego «separados» usa 64 · 8 + 1 = 513 palabras; 1024 × 18 = 18 Kbit es justo un bloque RAMB16"],
+        ["ROM de prueba (rom_datos)", "1024 × 15", "x(9:0)", "Cabecera y coordenadas",
+         "El juego «separados» usa 64 · 8 + 1 = 513 palabras, y la potencia de 2 siguiente es 1024. Cada palabra "
+         "tiene los 15 bits de la cabecera; 1024 × 15 cabe en un bloque RAMB16 de 1K × 18"],
     ], [3.6, 2.6, 2.9, 4.4, 9.3], tam=10)
     parrafo("Los registros del procesador, el porqué de su nombre y de su tamaño:", seguir=True)
     tabla(["Registro", "Bits", "Por qué el nombre", "Por qué ese tamaño"], [
@@ -457,7 +461,8 @@ def analisis_algoritmo():
          "Es DIR, la dirección de la ROM, hasta 10 240 (14 bits); en los medoides es ULT, hasta 1023 (10 "
          "bits), y su bit 10 en 1 indica ULT = −1 (lista vacía)"],
         ["nk, nd", "4", "Número k (centros) y número D (dimensión)", "k ≤ 15 y D ≤ 10"],
-        ["nm", "11", "Número m (datos)", "m llega a 1024 = 2¹⁰, que necesita 11 bits (en la ROM se escribe 0)"],
+        ["nm", "11", "Número m (datos)", "Para m = 1024 = 2¹⁰ del enunciado hacen falta 11 bits; la cabecera de 7 bits "
+         "llena los 7 bajos y los 4 altos quedan en 0"],
         ["j", "4", "J: grupo en curso", "De 0 a 14"],
         ["acc", "24", "Acumulador (ACC)",
          "Costo máximo de un candidato: 1023 miembros × 10 coordenadas × 1023 ≈ 1,05 × 10⁷ < 2²⁴"],
@@ -796,7 +801,7 @@ def sistema():
     lista([
         "**antirrebote:** muestrea BTN_NORTH y BTN_EAST cada 2¹⁹ ciclos (10,5 ms) con un contador libre y "
         "entrega un pulso de un ciclo por pulsación. Todo el diseño trabaja con el mismo reloj.",
-        "**rom_datos:** ROM de prueba de 1024 × 18 bits con lectura síncrona; tiene el juego «separados» (64 "
+        "**rom_datos:** ROM de prueba de 1024 × 15 bits con lectura síncrona; tiene el juego «separados» (64 "
         "datos, D = 8, k = 4).",
         "**kmedoides:** el microprocesador dedicado.",
         "**ram_salida:** RAM de 256 × 10 bits con un solo bus de datos de entrada/salida y un bus de "
@@ -860,8 +865,8 @@ def ejemplo_rom(num=N_RESULTADOS):
     rom = codificar_rom(X, k)
 
     def palabra(d):
-        b = format(rom[d], "018b")
-        return b[:4] + " " + b[4:8] + " " + b[8:] if d == 0 else b[:8] + " " + b[8:]
+        b = format(rom[d], "015b")
+        return b[:4] + " " + b[4:8] + " " + b[8:] if d == 0 else b[:5] + " " + b[5:]
 
     def contenido(d):
         i, r = divmod(d - 1, D)
@@ -870,12 +875,12 @@ def ejemplo_rom(num=N_RESULTADOS):
     subseccion("Ejemplo con la ROM de la tarjeta", num)
     parrafo("Para mostrar el procedimiento completo se sigue el juego de datos que trae la ROM de la tarjeta "
             "(rom_datos.vhd, juego «separados»): m = 64 datos de D = 8 coordenadas que se agrupan en k = 4 grupos. "
-            "La ROM tiene 1 + m·D = 513 palabras de 18 bits: la cabecera y las 512 coordenadas en complemento a "
+            "La ROM tiene 1 + m·D = 513 palabras de 15 bits: la cabecera y las 512 coordenadas en complemento a "
             "dos, dato por dato.", justificar=True, seguir=True)
-    filas = [["0", palabra(0), "Cabecera: k = 0100 = 4, D = 1000 = 8, m = 0001000000 = 64"]]
+    filas = [["0", palabra(0), "Cabecera: k = 0100 = 4, D = 1000 = 8, m = 1000000 = 64"]]
     for d in (1, 2, None, 8, 9, None, 512):
         filas.append(["…", "…", "…"] if d is None else [str(d), palabra(d), contenido(d)])
-    tabla(["Dirección", "Palabra (18 bits)", "Contenido"], filas, [3.0, 6.4, 11.0], tam=10)
+    tabla(["Dirección", "Palabra (15 bits)", "Contenido"], filas, [3.0, 6.4, 11.0], tam=10)
     parrafo("Cada coordenada vale X[I, R] = −400 + 250·(I mod 4) + ((⌊I/4⌋ + R − 1) mod 7), con I = 0 … 63 y "
             "R = 1 … 8. Así los datos forman cuatro nubes separadas 250 unidades: los datos 0, 4, 8, … quedan "
             "cerca de −400; los 1, 5, 9, … cerca de −150; los 2, 6, 10, … cerca de 100, y los 3, 7, 11, … cerca "
@@ -975,7 +980,7 @@ def resultados():
          "Señales de estado (a_es_m, b_es_k, c_es_d, …)"],
         ["Registros", "161 flip-flops", "—", "Camino de datos; XST quita aux_11 … aux_13"],
         ["FSM_0 (st)", "17 estados, one-hot (17 flip-flops)", "217", "Unidad de control"],
-        ["ROM de datos (rom_datos)", "1024 × 18, 1 RAMB16", "top: 107", "Cabecera y coordenadas"],
+        ["ROM de datos (rom_datos)", "1024 × 15, 1 RAMB16", "top: 107", "Cabecera y coordenadas"],
         ["RAM de salida (ram_salida)", "256 × 10, 1 RAMB16", "top: 118", "Centros {j, r}"],
     ], [5.4, 6.8, 3.2, 7.4], tam=10)
     parrafo("El reporte confirma la ruta de datos del ASM: XST encontró 5 sumadores/restadores (un restador de "
@@ -1055,7 +1060,7 @@ def resultados():
          "El bus datos_ram es de entrada/salida, como pide el enunciado. Dentro de la FPGA no hay buffers de "
          "tres estados, así que XST los cambia por multiplexores; el funcionamiento es el mismo."],
         ["PhysDesignRules:812: Dangling pin <DOA…>, <DIA…>",
-         "Pines de datos de los RAMB16 que no se usan (las memorias tienen 4, 10 o 18 bits de ancho); no "
+         "Pines de datos de los RAMB16 que no se usan (las memorias tienen 4, 10 o 15 bits de ancho); no "
          "afecta."],
         ["INFO Xst:3218: RAM <Mram_ram_blk> on LUTs (banco_c)",
          "El banco C tiene lectura asíncrona y queda en RAM distribuida; es lo buscado porque es pequeño."],

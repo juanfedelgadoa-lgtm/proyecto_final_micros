@@ -13,14 +13,14 @@ Tarjeta: **Spartan-3A/3AN Starter Kit** (UG334). La del laboratorio tiene el XC3
 | Solo `std_logic` / `std_logic_vector`, complemento a 2 | Sin `unsigned`/`signed`, sin variables, sin constantes, sin genéricos. `conv_integer` solo dentro de las memorias, como en el modelo de RAM de clase. Revisado por `sim/revisar_reglas.py`. |
 | Distancia Manhattan; empate → grupo de menor índice; grupo de un punto → él mismo es el centro | Sección 7. |
 | Para cuando ninguna etiqueta cambia | Sección 7 (también para si ningún centro se mueve). |
-| ROM con puertos `x` (dirección) y `y` (dato) | `x` de 14 bits, `y` de 18 bits; funciona con ROM síncrona o combinacional. |
+| ROM con puertos `x` (dirección) y `y` (dato) | `x` de 14 bits, `y` de 15 bits; funciona con ROM síncrona o combinacional. |
 | Leer ROM empieza en 0; al subir empieza el conteo | `leer_rom` sube en el primer ciclo contado. |
 | RAM de salida con habilitador general en alto; al bajar para el conteo; un bus de datos de E/S y uno de direcciones | `hab_ram`, `we_ram`, `dir_ram` (8 bits), `datos_ram` (10 bits, `inout`). |
-| La LCD muestra los centros elegidos con los interruptores y el conteo de ciclos | Línea 1 `C03 x01 = -512`, línea 2 `T=001929818`. |
+| La LCD muestra los centros elegidos con los interruptores y el conteo de ciclos | Línea 1 `C00 x01 = -399`, línea 2 `T=000013473`. |
 
 **Supuestos (preguntar al profesor, sección 14):**
 
-* Cabecera de la ROM (palabra 0, 18 bits): `[17:14] = k`, `[13:10] = D`, `[9:0] = m`, valores literales; m = 1024 se escribe 0. La guía da 4 bits para k y 7 bits para m, que no alcanzan para m = 1024 ni dicen dónde va D. Si el formato real es otro, solo cambia el estado `s_cab2`.
+* Cabecera de la ROM (palabra 0, 15 bits), con el formato que definió el profesor: `[14:11] = k` (4 bits), `[10:7] = D` (4 bits) y `[6:0] = m` (7 bits), valores literales. Con 7 bits, m ≤ 127; las memorias siguen dimensionadas para los 1024 datos del enunciado. La cabecera solo se lee en el estado `s_cab2`.
 * Coordenadas: palabras 1 … m·D, bits `[9:0]`, punto por punto.
 * RAM de salida: posición `{j, r}` = 16·j + r, con j = 0 … k−1 y r = 1 … D; cada posición guarda una coordenada de 10 bits en complemento a 2.
 
@@ -199,8 +199,8 @@ La simulación da los mismos centros con T = 224 ciclos.
 | separados (ROM de la tarjeta) | 64 | 8 | 4 | 13 473 | 0,27 ms |
 | dispersos | 64 | 10 | 6 | 46 985 | 0,94 ms |
 | d10_k15 | 40 | 10 | 15 | 22 612 | 0,45 ms |
-| grande_agrupado | 1024 | 4 | 8 | 1 162 226 | 23 ms |
-| grande_aleatorio | 1024 | 10 | 15 | 1 929 818 | 39 ms |
+| grande_agrupado | 127 | 4 | 8 | 33 893 | 0,68 ms |
+| grande_aleatorio | 127 | 10 | 15 | 67 263 | 1,35 ms |
 
 Ciclos por fase: cabecera 2; carga 2·m·D + 1; asignación (m − i₀)·(k·D + 2) + 1; lista de un grupo m + 3; candidato completo n·D + 3 (menos si se poda); salida 2·k·D.
 
@@ -253,7 +253,7 @@ Uso en la tarjeta: BTN_SOUTH reinicia, BTN_NORTH inicia; LED0 se enciende al ter
 
 ## 14. Preguntas para el profesor
 
-1. Formato exacto de la cabecera de la ROM (¿k, D y m literales o menos uno? ¿en qué bits va D? ¿cómo se escribe m = 1024?) y ancho de palabra.
+1. Cabecera: el profesor definió 4 bits de clusters, 4 de coordenadas y 7 de elementos. Falta confirmar que k va en los bits altos, que los valores son literales (no menos uno) y el ancho de palabra de su ROM.
 2. ¿La RAM de salida puede usar la dirección {centro, coordenada} o debe ser consecutiva (j·D + r)?
 3. ¿Su ROM es síncrona o combinacional? (El diseño funciona con ambas.)
 4. ¿La LCD debe mostrar T en decimal completo o en millones?

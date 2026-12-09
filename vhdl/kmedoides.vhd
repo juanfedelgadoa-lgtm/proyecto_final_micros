@@ -4,9 +4,9 @@
 -- Bloque 1 del proyecto. Lee la ROM (x, y), agrupa los m puntos en k grupos
 -- con distancia Manhattan y escribe los k centros en la RAM de salida.
 --
--- ROM (palabras de 18 bits):
---   x = 0     : cabecera  [17:14] = k, [13:10] = D, [9:0] = m (1024 se escribe 0)
---   x = 1 ... : coordenadas de 10 bits en complemento a 2, punto por punto.
+-- ROM (palabras de 15 bits):
+--   x = 0     : cabecera [14:11] = k, [10:7] = D, [6:0] = m (4 + 4 + 7 bits, del profesor)
+--   x = 1 ... : coordenadas de 10 bits en complemento a 2 en [9:0], punto por punto.
 -- RAM de salida: posición {j, r} (centro j, coordenada r = 1..D).
 -- T cuenta los ciclos con hab_ram = '1': sube con leer_rom y baja después de
 -- la última escritura en la RAM.
@@ -38,7 +38,7 @@ entity kmedoides is
     inicio    : in    std_logic;
     x         : out   std_logic_vector(13 downto 0);   -- dirección de la ROM
     leer_rom  : out   std_logic;
-    y         : in    std_logic_vector(17 downto 0);   -- dato de la ROM
+    y         : in    std_logic_vector(14 downto 0);   -- dato de la ROM
     dir_ram   : out   std_logic_vector(7 downto 0);
     hab_ram   : out   std_logic;
     we_ram    : out   std_logic;
@@ -245,13 +245,13 @@ begin
           st <= s_cab2;
 
         when s_cab2 =>
-          nk <= y(17 downto 14);
-          nd <= y(13 downto 10);
-          if y(9 downto 0) = "0000000000" then
-            nm <= "10000000000";                       -- m = 1024
-          else
-            nm <= '0' & y(9 downto 0);
-          end if;
+          -- cabecera (formato del profesor):
+          --   [14:11] k: 4 bits de clusters
+          --   [10:7]  D: 4 bits de coordenadas
+          --   [6:0]   m: 7 bits de elementos (m <= 127)
+          nk <= y(14 downto 11);
+          nd <= y(10 downto 7);
+          nm <= "0000" & y(6 downto 0);
           aux <= aux_mas;                              -- x <- 1
           cnt <= "0000000000000000000000001";          -- i <- 0, r <- 1
           st  <= s_lee1;
