@@ -29,7 +29,7 @@ EJEC=(--assert-level=error --ieee-asserts=disable)
 FUENTES=(
   "$V/ram_x.vhd" "$V/ram_g.vhd" "$V/ram_l.vhd" "$V/banco_c.vhd" "$V/ram_salida.vhd"
   "$V/kmedoides.vhd"
-  "$V/antirrebote.vhd" "$V/ajuste_bcd.vhd" "$V/visualizador_lcd.vhd" "$V/rom_datos.vhd"
+  "$V/antirrebote.vhd" "$V/ajuste_bcd.vhd" "$V/visualizador_lcd.vhd" "$V/rom_datos.vhd" "$V/rom_kmedoides.vhd"
   "$V/top_kmedoides.vhd"
 )
 
@@ -71,7 +71,7 @@ done
 
 if [ "$CARPETA" = "casos" ] && [ "$#" -eq 0 ]; then
   echo "== ROM combinacional"
-  for caso in tablero extremos dispersos d10_k15; do
+  for caso in tablero extremos dispersos d10_k15 profesor; do
     if ! "$GHDL" -r "${OPC[@]}" tb_kmedoides -gCASO="$caso" -gCARPETA=casos "-gROM_SINC='0'" \
           "${EJEC[@]}" > "$TRABAJO/$caso.comb.log" 2>&1; then
       echo "FALLA  $caso con ROM combinacional (ver sim/trabajo/$caso.comb.log)"

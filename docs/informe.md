@@ -191,12 +191,13 @@ La simulación da los mismos centros con T = 224 ciclos.
 | 53 casos (documento, bordes, 40 aleatorios), ROM síncrona | todos OK |
 | 4 casos con ROM combinacional | OK, mismo T |
 | 300 casos de estrés (`generar_casos.py --estres 300`) | todos OK |
-| Sistema completo con la LCD | `C00 x01 = -399`, `T=000013473`, `C00 x02 = -398`, `C03 x02 =  352` |
+| Sistema completo con la LCD (ROM del profesor) | `C00 x01 =  330`, `T=000002666`, `C00 x02 =  101`, `C03 x02 =  315` |
 
 | Caso | m | D | k | T (ciclos) | Tiempo a 50 MHz |
 |---|---|---|---|---|---|
 | tablero | 5 | 2 | 2 | 224 | 4,5 µs |
-| separados (ROM de la tarjeta) | 64 | 8 | 4 | 13 473 | 0,27 ms |
+| separados | 64 | 8 | 4 | 13 473 | 0,27 ms |
+| profesor (ROM del profesor, en la tarjeta) | 34 | 2 | 4 | 2 666 | 53 µs |
 | dispersos | 64 | 10 | 6 | 46 985 | 0,94 ms |
 | d10_k15 | 40 | 10 | 15 | 22 612 | 0,45 ms |
 | grande_agrupado | 127 | 4 | 8 | 33 893 | 0,68 ms |

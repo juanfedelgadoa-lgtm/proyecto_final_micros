@@ -1,6 +1,6 @@
 -- =============================================================================
 -- tb_sistema.vhd   Prueba del sistema completo (top_kmedoides) con la ROM
--- generada (juego "separados": m = 64, D = 8, k = 4).
+-- del profesor (rom_kmedoides: m = 34, D = 2, k = 4).
 --   * Modelo de la LCD HD44780: toma órdenes y datos en el flanco de bajada de
 --     E, reconstruye las dos líneas y revisa los tiempos (E >= 230 ns en alto,
 --     RS y DB estables 40 ns antes de subir E, 15 ms antes de la primera orden)
@@ -171,16 +171,16 @@ begin
       wait until rising_edge(clk);
     end loop;
     refrescar;
-    revisar(0, "C00 x01 = -399  ");
+    revisar(0, "C00 x01 =  330  ");
     revisar(1, "T=" & t_txt & "     ");
 
     pulsar(BTN_EAST);                        -- coordenada siguiente
     refrescar;
-    revisar(0, "C00 x02 = -398  ");
+    revisar(0, "C00 x02 =  101  ");
 
     SW <= "0011";                            -- centro 3
     refrescar;
-    revisar(0, "C03 x02 =  352  ");
+    revisar(0, "C03 x02 =  315  ");
     if LED(7 downto 4) /= "0100" then
       report "LED7..4 no muestra k = 4" severity error;
       errores := errores + 1;

@@ -100,6 +100,33 @@ def de_c2(u: int, bits: int = 10) -> int:
     return u - (1 << bits) if u & (1 << (bits - 1)) else u
 
 
+def palabras_de_vhdl(ruta: str) -> List[int]:
+    """Lee una ROM escrita con case (when "dirección" => y <= "palabra";), como la del profesor."""
+    import re
+    texto = open(ruta, encoding="utf-8", errors="replace").read()
+    pares = re.findall(r'when\s+"([01]+)"\s*=>\s*\w+\s*<=\s*"([01]+)"', texto)
+    mem = {int(d, 2): int(w, 2) for d, w in pares}
+    assert mem and 0 in mem, "no se encontraron palabras en " + ruta
+    return [mem.get(d, 0) for d in range(max(mem) + 1)]
+
+
+def decodificar_rom(palabras: Sequence[int]):
+    """Cabecera [14:11] k, [10:7] D, [6:0] m y coordenadas en [9:0] -> (X, k)."""
+    k, D, m = palabras[0] >> 11, (palabras[0] >> 7) & 15, palabras[0] & 127
+    assert len(palabras) >= 1 + m * D, "la ROM tiene menos de 1 + m·D palabras"
+    c = [de_c2(w) for w in palabras[1:1 + m * D]]
+    X = [tuple(c[i * D:(i + 1) * D]) for i in range(m)]
+    return X, k
+
+
+def juegos_profesor():
+    """La ROM que entregó el profesor (vhdl/rom_kmedoides.vhd), si está."""
+    ruta = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "vhdl", "rom_kmedoides.vhd")
+    if not os.path.exists(ruta):
+        return {}
+    return {"profesor": decodificar_rom(palabras_de_vhdl(ruta))}
+
+
 def codificar_rom(X: Sequence[Punto], k: int) -> List[int]:
     validar(X, k)
     m, D = len(X), len(X[0])

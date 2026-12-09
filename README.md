@@ -30,11 +30,13 @@ fotos de la tarjeta, es [`docs/informe_final.docx`](docs/informe_final.docx) (se
 | `vhdl/ram_salida.vhd` | RAM de resultados: bus de datos bidireccional y bus de direcciones |
 | `vhdl/visualizador_lcd.vhd`, `ajuste_bcd.vhd` | **Bloque 2**: LCD 16x2 (bus de 8 bits) y conversión a decimal |
 | `vhdl/antirrebote.vhd` | antirrebote de los botones inicio y siguiente |
-| `vhdl/rom_datos.vhd` | ROM de prueba (generada; juego "separados": m = 64, D = 8, k = 4) |
+| `vhdl/rom_kmedoides.vhd` | ROM del profesor (combinacional, m = 34, D = 2, k = 4); es la que usa `top_kmedoides` |
+| `vhdl/rom_datos.vhd` | ROM de prueba (generada; juego "separados": m = 64, D = 8, k = 4), no la usa el top |
 | `vhdl/top_kmedoides.vhd`, `kmedoides.ucf` | sistema completo y pines de la tarjeta |
 | `modelo/kmedoides_ref.py` | modelo de referencia en Python y formato de la ROM |
 | `modelo/generar_casos.py` | casos de prueba en `sim/casos/` (`--estres N` para casos extra) |
 | `modelo/generar_rom_vhdl.py` | regenera `vhdl/rom_datos.vhd` con otro juego o un CSV |
+| `modelo/leer_rom_vhdl.py` | lee una ROM escrita con `case` (como la del profesor): centros esperados y caso para simular |
 | `sim/tb_kmedoides.vhd`, `sim/tb_sistema.vhd` | bancos de prueba del procesador y del sistema |
 | `sim/simular.sh`, `sim/revisar_reglas.py`, `sim/estimar_xilinx.sh` | simulación con GHDL, revisión de reglas, estimación de recursos |
 | `docs/figuras/*.drawio`, `*.png` | figuras del informe en draw.io (editables en https://app.diagrams.net) y su PNG |
@@ -53,14 +55,22 @@ fotos de la tarjeta, es [`docs/informe_final.docx`](docs/informe_final.docx) (se
 
 La cabecera solo se lee en el estado `s_cab2` de `vhdl/kmedoides.vhd`.
 
+**ROM del profesor.** `top_kmedoides` instancia `rom_kmedoides` con sus puertos (`x` de 8 bits, `y` de
+15 bits, combinacional, sin habilitador; `leer_rom` solo va al LED2). Para otra ROM del profesor: reemplazar
+`vhdl/rom_kmedoides.vhd`, correr `python3 modelo/leer_rom_vhdl.py vhdl/rom_kmedoides.vhd` (centros
+esperados) y `./sim/simular.sh profesor` (T). Si su `x` tiene otro ancho, cambiar el componente y la
+línea `x => x(7 downto 0)` del top.
+
 ## Uso en la tarjeta
 
 BTN_SOUTH = reset, BTN_NORTH = inicio, SW3 … SW0 = centro mostrado, BTN_EAST = coordenada
 siguiente. LED0 = final, LED1 = `hab_ram` (mientras cuenta T), LED2 = `leer_rom`, LED7 … LED4 = k.
 
+Con la ROM del profesor:
+
 ```
-C00 x01 = -399
-T=000013473
+C00 x01 =  330
+T=000002666
 ```
 
 ## Resultados
@@ -72,6 +82,7 @@ combinacional, 300 de estrés y la prueba del sistema con la LCD.
 |---|---|---|---|---|
 | tablero | 5 | 2 | 2 | 224 |
 | separados | 64 | 8 | 4 | 13 473 |
+| profesor (ROM del profesor) | 34 | 2 | 4 | 2 666 |
 | dispersos | 64 | 10 | 6 | 46 985 |
 | grande_agrupado | 127 | 4 | 8 | 33 893 |
 | grande_aleatorio | 127 | 10 | 15 | 67 263 |

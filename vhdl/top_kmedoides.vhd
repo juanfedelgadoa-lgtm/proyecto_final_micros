@@ -7,10 +7,10 @@
 --   SW3..SW0   centro que se muestra
 --   LED0 final   LED1 hab_ram (cuenta T)   LED2 leer_rom   LED7..4 k
 --
--- Bloques: kmedoides (algoritmo), visualizador_lcd (LCD), antirrebote,
--- rom_datos (datos de prueba) y ram_salida (resultados, bus de datos único).
--- La dirección de la RAM la pone el procesador mientras hab_ram = '1' y el
--- visualizador cuando hab_ram = '0'.
+-- Bloques: kmedoides, visualizador_lcd, antirrebote, ram_salida (bus único) y la
+-- ROM del profesor, rom_kmedoides (combinacional, x de 8 bits y sin habilitador:
+-- leer_rom solo va al LED2). La RAM la direcciona el procesador con hab_ram = '1'
+-- y el visualizador con hab_ram = '0'. Otra ROM: cambiar su componente y "rom :".
 -- =============================================================================
 library ieee;
 use ieee.std_logic_1164.all;
@@ -48,12 +48,12 @@ architecture estructural of top_kmedoides is
           pulsos  : out std_logic_vector(1 downto 0));
   end component;
 
-  component rom_datos
-    port (clk  : in  std_logic;
-          leer : in  std_logic;
-          x    : in  std_logic_vector(13 downto 0);
-          y    : out std_logic_vector(14 downto 0));
+  -- ROM del profesor: combinacional, sin reloj ni habilitador
+  component rom_kmedoides
+    port (x : in  std_logic_vector(7 downto 0);
+          y : out std_logic_vector(14 downto 0));
   end component;
+  -- (rom_datos, la ROM de prueba «separados», tiene además clk y leer)
 
   component kmedoides
     port (clk       : in    std_logic;
@@ -104,8 +104,8 @@ begin
   inicio    <= pulsos(0);
   siguiente <= pulsos(1);
 
-  rom : rom_datos
-    port map (clk => CLK_50MHZ, leer => leer_rom, x => x, y => y);
+  rom : rom_kmedoides
+    port map (x => x(7 downto 0), y => y);      -- la ROM usa los 8 bits bajos de x
 
   procesador : kmedoides
     port map (clk => CLK_50MHZ, rst => rst, inicio => inicio,

@@ -4,6 +4,7 @@ separados
 dispersos
 grande_aleatorio
 grande_agrupado
+profesor
 semillas_identicas
 extremos
 d10_k15

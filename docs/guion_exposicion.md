@@ -9,7 +9,7 @@
 - El informe, o diapositivas con sus figuras.
 - ISE con el proyecto sintetizado: el reporte de síntesis (sumadores y FSM), el de Map (slices) y el de tiempos de Place & Route.
 - `vhdl/kmedoides.vhd`, para señalar el código.
-- La tarjeta programada con la ROM «separados».
+- La tarjeta programada con la ROM del profesor (`rom_kmedoides`).
 
 | Parte | Tema | Tiempo | Figuras del informe |
 |---|---|---|---|
@@ -295,20 +295,22 @@ when s_cerf =>                 -- S6: G[I] <- GAN ; I <- I + 1
 
 > La ROM de la tarjeta tiene 64 datos de 8 dimensiones y k = 4. Los datos forman cuatro nubes, cerca de −400, −150, 100 y 350. Las semillas son los datos 0 a 3, uno de cada nube, así que la primera asignación ya deja cada dato en su nube. En la ronda de medoides los centros pasan a los datos 4, 5, 6 y 7; se reasigna, ningún dato cambia y termina en 13 473 ciclos, 0,27 ms. El 61 % de ese tiempo se va en los medoides.
 
-**Hacer en la tarjeta:**
+**Hacer en la tarjeta (con la ROM del profesor, `rom_kmedoides`: m = 34, D = 2, k = 4):**
+
+> En la tarjeta está la ROM que nos dio el profesor. Sus semillas son los datos 0 a 3, y tres de ellas caen en la misma nube, cerca de (310, 85). Por eso esa nube termina partida en dos grupos. El dato 12 empata entre los centros 0 y 1 en la primera asignación (26 y 26) y queda en el grupo 0 por la regla del menor índice. Hay dos rondas de medoides y termina en 2 666 ciclos, 53 µs.
 
 1. Presionar BTN_SOUTH (reset). La línea 2 de la LCD muestra `T=000000000`.
-2. Presionar BTN_NORTH (inicio). LED0 se enciende y la LCD muestra `C00 x01 = -399` y `T=000013473`.
-3. Presionar BTN_EAST varias veces: `C00 x02 = -398`, `C00 x03 = -397`, …
-4. Poner SW = 0011: `C03 x02 =  352`. La coordenada no vuelve a x01 al mover los switches.
+2. Presionar BTN_NORTH (inicio). LED0 se enciende y la LCD muestra `C00 x01 =  330` y `T=000002666`.
+3. Presionar BTN_EAST: `C00 x02 =  101`. Otra vez: vuelve a `C00 x01 =  330`, porque D = 2.
+4. Con x02 en pantalla, poner SW = 0011: `C03 x02 =  315`. La coordenada no vuelve a x01 al mover los switches.
 5. Señalar LED7..4 = 0100, que es k = 4.
 
-| SW | Centro | Coordenadas x01 … x08 |
-|---|---|---|
-| 0000 | C00 = X[4] | −399, −398, −397, −396, −395, −394, −400, −399 |
-| 0001 | C01 = X[5] | −149, −148, −147, −146, −145, −144, −150, −149 |
-| 0010 | C02 = X[6] | 101, 102, 103, 104, 105, 106, 100, 101 |
-| 0011 | C03 = X[7] | 351, 352, 353, 354, 355, 356, 350, 351 |
+| SW | Centro | x01, x02 | Datos del grupo |
+|---|---|---|---|
+| 0000 | C00 = X[0] | 330, 101 | 8 |
+| 0001 | C01 = X[10] | 307, 82 | 10 |
+| 0010 | C02 = X[19] | 11, 26 | 7 |
+| 0011 | C03 = X[3] | 73, 315 | 9 |
 
 ### 3.6 Conclusiones (0,5 min)
 
@@ -347,7 +349,7 @@ when s_cerf =>                 -- S6: G[I] <- GAN ; I <- I + 1
 ## Lista para el día de la sustentación
 
 - [ ] Confirmar con el profesor que k va en los bits altos de la cabecera, que los valores son literales y el ancho de palabra de su ROM.
-- [ ] Tarjeta programada y probada con la ROM «separados».
+- [ ] Tarjeta programada y probada con la ROM del profesor (`C00 x01 =  330`, `T=000002666`).
 - [ ] ISE abierto con los reportes de síntesis, Map y Place & Route.
 - [ ] Saber dónde está cada parte del código (punto 3.1 y tablas de 2.6).
 - [ ] Los tres expositores pueden explicar todas las partes.

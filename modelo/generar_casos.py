@@ -37,6 +37,7 @@ def main():
     rapido = "--rapido" in sys.argv
     juegos = {}
     juegos.update(ref.juegos_documento())
+    juegos.update(ref.juegos_profesor())
     juegos.update(ref.juegos_borde())
     juegos.update(ref.juegos_aleatorios())
     if rapido:
