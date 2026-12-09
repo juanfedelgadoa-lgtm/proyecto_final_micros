@@ -1,0 +1,4 @@
+configuracion_xc3sa,LUT_logicas,flip_flops,RAMB16_trabajo,RAMB16_ROM,LUTRAM_dual,LUTRAM_simple,sumadores,restadores
+nucleo_rom_externa,1023,358,8,0,20,100,3,1
+tarjeta_demo,1879,530,8,0,20,100,4,1
+tarjeta_1024_puntos,1907,533,8,7,20,100,4,1

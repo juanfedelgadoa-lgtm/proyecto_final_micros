@@ -1,0 +1,10 @@
+rtl/km_tipos.vhd
+rtl/ram_x8.vhd
+rtl/ram_x2.vhd
+rtl/ram_enlaces.vhd
+rtl/ram_tabla.vhd
+rtl/ram_resultados.vhd
+rtl/asm_k_medoides.vhd
+rtl/visualizador_lcd.vhd
+rtl/rom_km.vhd
+rtl/top_spartan3a.vhd
